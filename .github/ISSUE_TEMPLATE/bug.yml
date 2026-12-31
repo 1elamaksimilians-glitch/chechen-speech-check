@@ -1,0 +1,42 @@
+name: Bug report
+description: Reproduce a problem with the local listening workflow
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach real recordings, personal notes, credentials, or private ratings.
+        Report vulnerabilities privately as described in SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      placeholder: Version shown by the app or git commit ID
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, Python version, browser
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Prefer the included synthetic tone demo or a minimal new fixture.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and scope
+      options:
+        - label: I checked that this report contains no confidential or unlicensed content.
+          required: true

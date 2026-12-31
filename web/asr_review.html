@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; media-src blob:; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Chechen Speech Check · ASR transcript review</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body><main>
+<header><div class="brand"><span class="symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Chechen Speech Check · ASR</div><label><span class="sr" data-l="language">Язык</span><select id="lang" class="lang"><option value="ru">Русский</option><option value="en">English</option></select></label></header>
+<section class="hero"><div class="eyebrow" data-l="privateLabel">Локальная / приватная проверка</div><h1 data-l="heading">Исправление расшифровок речи</h1><p class="quiet" data-l="intro">Прослушай один отрывок, сравни готовые варианты распознавания и явно укажи точный человеческий текст. Это не сравнение произношения A/B и не запуск моделей.</p></section>
+<section class="card" aria-labelledby="setupTitle">
+<h2 id="setupTitle" data-l="setupTitle">1. Открыть локальные данные</h2>
+<p class="quiet small" data-l="setupHelp">Выбери JSON, подготовленный командой asr_review.py prepare. Для проверки аудио выбери папку именно рядом с этим JSON или отдельные нужные WAV с уникальными именами. Содержимое посторонних файлов не читается.</p>
+<div class="utility"><label for="manifestFile" data-l="manifestLabel">Подготовленный review.json</label><br><input id="manifestFile" type="file" accept=".json,application/json"></div>
+<label class="check"><input id="consent" type="checkbox" disabled> <span data-l="consent">У меня есть разрешение на частную проверку этих записей. Результаты содержат расшифровки и остаются приватными; это не разрешение на обучение или публикацию.</span></label>
+<div class="utility"><label for="audioDir" data-l="dirLabel">Выбрать папку с WAV (рекомендуется для подпапок)</label><br><input type="file" id="audioDir" webkitdirectory multiple disabled><br><label for="audioFiles" data-l="filesLabel">Или выбрать нужные WAV по уникальным именам</label><br><input type="file" id="audioFiles" accept=".wav,audio/wav" multiple disabled></div>
+<p id="setupStatus" class="notice" role="status" aria-live="polite"></p>
+<div class="utility" id="resumeBox" hidden><label for="answersFile" data-l="resume">Продолжить из ранее сохранённого answers.json</label><br><input type="file" id="answersFile" accept=".json,application/json"><p id="resumeStatus" class="notice" role="status"></p></div>
+</section>
+<section id="reviewCard" class="card" aria-labelledby="reviewTitle" hidden>
+<h2 id="reviewTitle" data-l="reviewTitle">2. Проверить расшифровку</h2>
+<div class="meter"><span id="position"></span><span id="count"></span></div><progress id="progress" max="1" value="0" aria-label="Progress"></progress>
+<div class="progressSummary" id="breakdown"></div>
+<div class="searchbar"><label class="check"><input id="pendingOnly" type="checkbox"> <span data-l="pendingOnly">Только непроверенные</span></label><div class="searchline jump"><label class="sr" for="jump" data-l="jumpLabel">Номер отрывка</label><input id="jump" type="number" min="1" placeholder="№"><button id="jumpBtn" type="button" data-l="jumpBtn">Перейти</button></div><button id="export" class="primary" type="button" data-l="export">Скачать прогресс · answers.json</button></div>
+<p class="quiet small" data-l="exportHelp">Сохранение ниже держит ответ только в памяти этой страницы. Скачай answers.json перед закрытием. Файл содержит частный человеческий текст; не отправляй без отдельного разрешения.</p>
+<p id="noRows" data-l="noRows" hidden>В выбранном списке нет отрывков.</p>
+<div id="rowView" hidden>
+<div class="eyebrow" id="clipMeta" tabindex="-1"></div>
+<audio id="clip" class="audio" controls preload="metadata" aria-describedby="audioStatus"></audio><p id="audioStatus" class="heard" role="status" aria-live="polite"></p>
+<p class="quiet small" data-l="candidateHelp">Модели и их версии указаны в манифесте. Предпочтение и уверенность модели не доказывают правильность; выбери вариант только после проверки записи.</p>
+<div id="suggestions" class="samples"></div>
+<p class="notice" id="selectionStatus" role="status"></p>
+<button type="button" id="fromScratch" data-l="fromScratch">Написать самостоятельно / убрать выбранную модель</button>
+<div class="note"><label for="humanText" data-l="humanText">Полная расшифровка (человеческий текст, дословно)</label><textarea id="humanText" lang="ce" rows="6" maxlength="16000" aria-describedby="humanHelp"></textarea><p class="quiet small" id="humanHelp" data-l="humanHelp">Если выбранная расшифровка полностью верна, явно отметь «Подтверждено». Если изменил текст или записал с нуля, отметь «Исправлено». Нельзя автоматически считать исходный ASR правильным.</p></div>
+<div class="formrow"><label for="status" data-l="statusLabel">Решение</label><select id="status"><option value="pending" data-l="pending">Ожидает проверки</option><option value="confirmed" data-l="confirmed">Подтверждено</option><option value="corrected" data-l="corrected">Исправлено</option><option value="unclear" data-l="unclear">Неясно / не разобрал</option><option value="disfluent" data-l="disfluent">Оговорка / несвязная речь</option><option value="skip" data-l="skip">Пропустить</option></select></div>
+<p id="decisionHint" class="quiet small" role="status"></p><p id="rightsLine" class="quiet small"></p>
+<div class="actions"><div class="nav"><button id="prev" type="button" data-l="prev">Назад</button><button id="next" type="button" data-l="next">Вперёд</button></div><button id="save" class="primary" type="button" data-l="save">Записать решение и продолжить</button></div>
+<button id="reset" type="button" data-l="reset">Сбросить сохранённое решение в «Ожидает проверки»</button>
+</div>
+<p id="reviewStatus" class="notice" role="status" aria-live="polite"></p>
+</section>
+<p class="privacy" data-l="privacy">Никаких запросов к серверу, API или интернету. Браузер сверяет SHA-256 выбранного WAV перед воспроизведением; команда ingest повторно проверяет весь манифест и аудио. Ни одно решение не становится автоматически обучающим примером.</p>
+<noscript>Включи JavaScript для локальной формы. / Enable JavaScript for the local form.</noscript>
+</main><script src="asr_review.js" defer></script></body></html>

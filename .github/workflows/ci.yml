@@ -1,0 +1,54 @@
+name: Listening workflow checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speech-check-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Do not consume private-repository Actions minutes by default.
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.10', '3.13']
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Check bundled non-speech fixtures
+        run: >-
+          python -B -c "import json; from pathlib import Path;
+          d=Path('demo'); items=json.loads((d/'manifest.json').read_text(encoding='utf-8'))['items'];
+          assert len(items)==3 and all((d/x[k]).read_bytes()[:4]==b'RIFF' for x in items for k in ('audio_a','audio_b'))"
+      - name: CLI and browser JavaScript syntax
+        run: |
+          python -B server.py --version
+          python -B analyze.py --help
+          python -B prepare_dataset.py --help
+          python -B contribution.py --help
+          python -B pronunciation.py --help
+          python -B asr_review.py --help
+          node --check web/app.js
+          node --check web/asr_review.js
+      - name: Run standard-library test suite
+        run: python -B -m unittest discover -v

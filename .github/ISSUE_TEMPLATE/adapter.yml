@@ -1,0 +1,33 @@
+name: Adapter or integration
+description: Make another speech tool work with the local manifest format
+title: "[Adapter] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share the public project link and a reproducible integration idea only. Do not share private data or API keys. This issue is not a claim of endorsement or partnership.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or project
+      placeholder: Public source URL and tested version
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Workflow and proposed data mapping
+      description: How would two same-text renders and target offsets be exported or imported?
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: Minimal synthetic fixture or validation plan
+    validations:
+      required: true
+  - type: textarea
+    id: licensing
+    attributes:
+      label: License and dependency considerations
+      description: Keep model, text and audio licenses separate from adapter code.

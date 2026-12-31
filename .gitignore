@@ -1,0 +1,64 @@
+# Public-release allowlist. Add new code and rights-cleared fixtures deliberately.
+# Ignore all private exports, local ratings, model checkpoints, media, keys,
+# virtual environments, caches, histories, authorization files and reports.
+*
+!/.gitignore
+!/.github/
+!/.github/workflows/
+!/.github/workflows/ci.yml
+!/LICENSE
+!/LICENSE_MODELS.md
+!/SOURCE_AUDIT.md
+!/README.md
+!/README_RU.md
+!/CONTRIBUTING.md
+!/ROADMAP.md
+!/server.py
+!/analyze.py
+!/prepare_dataset.py
+!/test_prepare_dataset.py
+!/test_analyze.py
+!/test_server.py
+!/web/
+!/web/index.html
+!/web/app.js
+!/web/styles.css
+!/demo/
+!/demo/manifest.json
+!/demo/README.md
+!/demo/generate_demo.py
+!/demo/a_01.wav
+!/demo/b_01.wav
+!/demo/a_02.wav
+!/demo/b_02.wav
+!/demo/a_03.wav
+!/demo/b_03.wav
+
+# .gitignore is not a scanner or a way to remove files already in history.
+# Verify the staged file list and review all content before making it public.
+!/RELEASE_CHECKS.md
+
+# v0.2 implementation and community documentation (exact paths).
+!/validation.py
+!/journal.py
+!/contribution.py
+!/test_contribution.py
+!/CHANGELOG.md
+!/CODE_OF_CONDUCT.md
+!/SECURITY.md
+!/ECOSYSTEM.md
+!/.github/pull_request_template.md
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/bug.yml
+!/.github/ISSUE_TEMPLATE/adapter.yml
+!/.github/ISSUE_TEMPLATE/review.yml
+!/FORMATS.md
+!/RESEARCH_STATUS.md
+!/PILOT_PROTOCOL.md
+!/MODEL_DEVELOPMENT_PLAN.md
+!/pronunciation.py
+!/test_pronunciation.py
+!/asr_review.py
+!/test_asr_review.py
+!/web/asr_review.html
+!/web/asr_review.js

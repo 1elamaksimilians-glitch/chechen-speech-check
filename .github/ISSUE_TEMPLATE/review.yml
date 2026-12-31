@@ -1,0 +1,33 @@
+name: Evaluation feedback
+description: Improve the listening protocol or report interpretation
+title: "[Evaluation] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report study-design or usability feedback without uploading private speech, text, notes, identifiers or raw ratings. Public aggregates require separate permission.
+  - type: input
+    id: revision
+    attributes:
+      label: App version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: protocol
+    attributes:
+      label: Context and reproducible concern
+      description: Describe the evaluation setup, the unit of assessment, and what should change.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence or synthetic regression test
+      description: Distinguish item count, reviewer count, skips, matched pairs and independent holdout.
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Consent
+      options:
+        - label: I have not included private or unauthorized data.
+          required: true
