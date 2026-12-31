@@ -1,6 +1,6 @@
 # Chechen Speech Check
 
-**v0.2.0-alpha: an experimental, local-first pronunciation review tool for speech developers.** Listen to two renders of the same sentence, judge only the selected word or span in its context, and find which errors a candidate model fixes or introduces. No model or cloud account is required.
+**v0.2.1-alpha: an experimental, local-first pronunciation review tool for speech developers.** Listen to two renders of the same sentence, judge only the selected word or span in its context, and find which errors a candidate model fixes or introduces. No model or cloud account is required.
 
 [Русский](README_RU.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Research evidence](SOURCE_AUDIT.md) · [Release checks](RELEASE_CHECKS.md)
 
@@ -23,6 +23,8 @@ python3 server.py --dataset demo/manifest.json --ratings local/ratings.jsonl --p
 ```
 
 Open **http://127.0.0.1:8765/** on the same computer. Listen to both variants, choose correct, incorrect or skip for the highlighted word on each side, save the pair, and advance to the next item. Press Ctrl+C in the terminal to stop the server. Use the same browser profile to resume. These examples use port 8765; choose a different unused port if necessary and open the URL printed at startup.
+
+The local server caps concurrent request workers. If it reports HTTP 503 (busy), wait briefly and retry; closing unused review tabs can help. A client that disconnects or stops communicating may not receive the response. If a rating save was interrupted, first check your saved progress and reload if needed. Do not edit the journal to work around a busy server. The first public alpha CI exposed a Windows overload-response issue; this patch addresses it. See [issue #4](https://github.com/1elamaksimilians-glitch/chechen-speech-check/issues/4) and the [verification record](RELEASE_CHECKS.md).
 
 In Review, binary ratings become available after playback has started for that take; Skip stays available if you cannot listen. This only checks player activity, not that anyone heard or understood the audio. The interface supports search and filters for target words, incomplete pairs, skips and errors. Optional keyboard shortcuts (off by default) work only when their dedicated panel is focused, not while typing in notes: 1/2 play, Q/W/E left correct/incorrect/skip, A/S/D right correct/incorrect/skip, Enter save, [/] navigate. The mappings can be changed.
 
