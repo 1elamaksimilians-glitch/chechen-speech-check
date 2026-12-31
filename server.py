@@ -11,17 +11,23 @@ import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import secrets
+import socket
 import sys
 import tempfile
 import threading
+import time
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 from journal import Journal, JournalChanged
 from validation import MAX_MANIFEST, MAX_WAV, MAX_ITEMS, validate_id, validate_span, validate_pcm_file
 
-VERSION = "0.2.0"
+VERSION = "0.2.1-alpha"
 DEFAULT_PORT = 8765
 MAX_WORKERS = 8
+BUSY_DISCARD_LIMIT = 64 * 1024
+BUSY_HEADER_SECONDS = 0.10
+BUSY_WRITE_SECONDS = 0.10
+BUSY_DRAIN_SECONDS = 0.10
 SPOOL_RAM = 1024 * 1024
 REVIEWER = re.compile(r"[A-Za-z0-9_-]{1,96}\Z")
 LABELS = ("correct", "incorrect", "skip")
@@ -370,17 +376,65 @@ class AppServer(ThreadingHTTPServer):
         sock.settimeout(15)
         return sock, addr
 
+    def reject_busy(self, request):
+        """Refuse an excess connection without allocating another worker.
+
+        In particular, closing a Winsock socket with unread HTTP request data
+        can reset the connection before the client receives our 503. Consume a
+        bounded request prefix, send the complete response, half-close the send
+        direction, and briefly drain any remaining input. Uncooperative or
+        disconnected clients can still be closed safely. Deadlines and a
+        shared byte budget bound the accept-loop work per rejected connection.
+        """
+        remaining = BUSY_DISCARD_LIMIT
+        header = bytearray()
+        try:
+            deadline = time.monotonic() + BUSY_HEADER_SECONDS
+            while remaining and b"\r\n\r\n" not in header and b"\n\n" not in header:
+                timeout = deadline - time.monotonic()
+                if timeout <= 0:
+                    break
+                request.settimeout(timeout)
+                try:
+                    chunk = request.recv(min(4096, remaining))
+                except TimeoutError:
+                    break
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                header.extend(chunk)
+            # Do not parse, log, or retain application data from this request.
+            header.clear()
+            request.settimeout(BUSY_WRITE_SECONDS)
+            body = b"Local server busy; try again."
+            request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 1\r\n"
+                            b"Content-Type: text/plain\r\nCache-Control: no-store\r\nContent-Length: " +
+                            str(len(body)).encode("ascii") + b"\r\n\r\n" + body)
+            # FIN for the response, but keep the receive half open briefly so
+            # pending client bytes do not turn an ordinary response into RST.
+            request.shutdown(socket.SHUT_WR)
+            deadline = time.monotonic() + BUSY_DRAIN_SECONDS
+            while remaining:
+                timeout = deadline - time.monotonic()
+                if timeout <= 0:
+                    break
+                request.settimeout(timeout)
+                try:
+                    chunk = request.recv(min(4096, remaining))
+                except TimeoutError:
+                    break
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            # The peer may have disconnected or ignored the bounded protocol.
+            pass
+        finally:
+            self.shutdown_request(request)
+
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
-            try:
-                request.settimeout(0.5)
-                body = b"Local server busy; try again."
-                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: " +
-                                str(len(body)).encode("ascii") + b"\r\n\r\n" + body)
-            except OSError:
-                pass
-            finally:
-                self.shutdown_request(request)
+            self.reject_busy(request)
             return
         try:
             super().process_request(request, client_address)

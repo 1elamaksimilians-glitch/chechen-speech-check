@@ -2,7 +2,16 @@
 
 Dates and version numbers refer to the software, not a released speech model.
 
-## v0.2.0-alpha — local prerelease candidate
+## v0.2.1-alpha - Windows overload bugfix
+
+- The [first public CI run](https://github.com/1elamaksimilians-glitch/chechen-speech-check/actions/runs/53054474115) caught a connection-aborted failure on both Windows runners when the server was deliberately saturated; both Ubuntu runners passed. Tracked in [issue #4](https://github.com/1elamaksimilians-glitch/chechen-speech-check/issues/4). Earlier local passes did not establish an all-platform pass.
+- Keep the limit of eight normal request workers. Reject excess connections without creating another worker: consume a bounded request prefix, send HTTP 503 with Retry-After, half-close the response direction and briefly, boundedly drain remaining input before closing. A client that disconnects or does not cooperate may still see a closed socket instead of a response. Overload handling does not process a rating or contribution.
+- Retain the strict 503 expectation for an ordinary request under saturation, check after an excess client disconnects or stalls, and check worker recovery. Test verified audio spooling separately; the earlier regression is not dropped.
+- No changes to the pronunciation/ASR workflow, study or contribution formats, model behavior, licensing or release data boundary.
+
+See [release verification](RELEASE_CHECKS.md) for actual local and hosted evidence. The subsequent hosted matrix is not marked passed before it runs. The previous published tag is retained.
+
+## v0.2.0-alpha - [published experimental prerelease](https://github.com/1elamaksimilians-glitch/chechen-speech-check/releases/tag/v0.2.0-alpha)
 
 - Improve the review interface with target search, filters, item navigation, optional keyboard controls, playback-start checks and separate per-take notes. A playback check does not verify human attention.
 - Strengthen study and journal integrity: exclusive local lock, stale revision rejection, bounded PCM verification, and compatible non-destructive v0.1 journal reading.

@@ -254,7 +254,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.json_request("/api/rate",self.payload(session,heard_left="true"))[0],400)
         self.assertFalse(self.ratings.exists())
 
-    def test_spool_and_bounded_workers(self):
+    def test_spool_preserves_verified_bytes(self):
         big = self.root / "larger.wav"
         with wave.open(str(big), "wb") as w:
             w.setparams((1,2,16000,0,"NONE","not compressed"))
@@ -263,15 +263,42 @@ class ServerTest(unittest.TestCase):
         with spool:
             self.assertTrue(spool._rolled)  # CPython SpooledTemporaryFile rollover
             self.assertEqual(spool.read(), big.read_bytes())
+    def test_bounded_workers_return_503_and_recover(self):
         ports = []
         port = int(self.base.rsplit(":",1)[1])
         try:
             for _ in range(MAX_WORKERS):
                 client = socket.create_connection(("127.0.0.1",port),timeout=2)
-                client.sendall(b"GET / HTTP/1.1")
+                # Incomplete headers hold exactly one normal worker each.
+                client.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n")
                 ports.append(client)
-            time.sleep(.2)  # let the server allocate the bounded worker slots
-            self.assertEqual(self.request("/")[0],503)
+            # Hosts may schedule accept/worker startup differently. A probe
+            # before saturation may finish normally; saturation itself MUST
+            # return a real 503 to an ordinary HTTP client, not a reset.
+            for _ in range(20):
+                status, body, headers = self.request("/")
+                if status == 503:
+                    break
+                self.assertEqual(status, 200)
+                time.sleep(.05)
+            else:
+                self.fail("Server did not enforce its worker bound.")
+            self.assertEqual(body, b"Local server busy; try again.")
+            self.assertEqual(headers["Retry-After"], "1")
+            # An extra connection can disconnect before sending its request.
+            # It must not allocate a worker or block further busy responses.
+            with socket.create_connection(("127.0.0.1",port),timeout=2):
+                pass
+            # A stalled excess peer that never sends headers must also be
+            # discarded within the busy-path deadlines, not stall acceptance.
+            with socket.create_connection(("127.0.0.1",port),timeout=2):
+                status, body, _ = self.request("/")
+                self.assertEqual((status,body),(503,b"Local server busy; try again."))
+            for _ in range(3):
+                status, body, headers = self.request("/")
+                self.assertEqual(status,503)
+                self.assertEqual(body,b"Local server busy; try again.")
+                self.assertEqual(headers["Connection"],"close")
         finally:
             for client in ports:
                 try:
