@@ -43,11 +43,19 @@ jobs:
       - name: CLI and browser JavaScript syntax
         run: |
           python -B server.py --version
+          python -B quickstart.py --help
           python -B analyze.py --help
           python -B prepare_dataset.py --help
           python -B contribution.py --help
           python -B pronunciation.py --help
           python -B asr_review.py --help
+          python -B feedback_collector.py --help
+          python -B adaptive.py --help
+          python -B training_candidates.py --help
+          python -B mms_tts_adapter.py --help
+          python -B speak_ui.py --help
+          python -B mms_asr_adapter.py --help
+          python -B text_restoration.py --help
           node --check web/app.js
           node --check web/asr_review.js
       - name: Run standard-library test suite

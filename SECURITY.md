@@ -2,7 +2,9 @@
 
 ## Scope
 
-Chechen Speech Check is experimental, local-first software for trusted users of one computer. It is not a multi-user hosted service, an authentication system, or a place to share confidential audio. Do not bind it to a public address, set up a public tunnel, or expose a ratings journal or dataset through a separate web server. The currently maintained release line is 0.2; earlier prereleases may not receive fixes.
+Chechen Speech Check is experimental, local-first software for trusted users of one computer. It is not a multi-user hosted service, an authentication system, or a place to share confidential audio. Do not bind it to a public address, set up a public tunnel, or expose a ratings journal or dataset through a separate web server. The 0.2 release line, including v0.2.2-alpha, is experimental; earlier prereleases may not receive fixes. The optional v0.2.2-alpha feedback path is a loopback-only prototype, not an Internet collection service.
+
+If a local feedback collector is enabled, keep its config, bearer token, collector database, sender journal and outbox on private local storage. Do not copy them to the application directory, commit them, display the token in an issue, or open either process to the network. The token scopes access to a local study endpoint; it does not authenticate a unique volunteer. The collector and sender must be separately configured and the participant must explicitly consent. An offline review with no such consent remains local. See [feedback privacy](FEEDBACK.md).
 
 ## Reporting safely
 

@@ -82,3 +82,64 @@ For illustration only, a fabricated input item for a 500 ms synthetic fixture (n
 The `prepare` output is a study-bound `asr-transcript-review` manifest containing validated, hashed WAVs; it must be placed beside the source manifest so relative audio paths remain valid. The offline `web/asr_review.html` form locally checks selected audio files against the review's WAV hashes and produces compatible answers JSON; progress is held in the open page until the user saves it. It makes no upload. Alternatively, the `template` output has kind `asr-transcript-answers`, a study ID, reviewer pseudonym and answers with exactly `id`, `status`, `selected_model`, `human_text`. Initially all are pending with null selected model and text. A confirmed answer requires exact equality with the selected recognizer suggestion; corrected permits an explicit human transcription, with optional model provenance. Pending, skip, unclear and disfluent must have null selected model and text; they are never training examples. For these statuses the ingest output omits pending and retains the other explicit non-transcript decisions.
 
 `ingest` validates the unchanged study and human answers and writes a new private JSONL record set, retaining model revision, source group, audio hash, rights declarations and `training_eligible: false`. Every output must be a new file, not overwrite a prior form or dataset. No API upload, automatic acceptance, automatic speech-model update, or public-data export.
+
+## Optional automatic feedback transport (v0.2.2-alpha local prototype)
+
+This schema version 1 is separate from the v0.2 manual contribution package, private reviewer journal, and offline ASR transcript adapter. It only operates if the sender is explicitly configured for the local collector and the participant consents to future saved feedback. The HTTP transport is a loopback-only bearer-authenticated POST to `/v1/events`, not a public network API. See [feedback flow, privacy and synthetic quickstart](FEEDBACK.md). The collector config is private and stores a local manifest path, exact study digest and per-study generated secret; it is not an interchange file to publish. Do not share the sender outbox DB or collector DB.
+
+A rating event contains exactly these keys:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version`, `kind` | 1, `rating` |
+| `study`, `contributor`, `item_key` | Exact study digest and study-scoped pseudonymous contributor/item keys, each 64 lowercase hex characters; no raw manifest ID or raw client key |
+| `revision` | Positive integer for the saved item decision (at most 2³¹-1) |
+| `a`, `b` | Canonical independently assessed take verdicts, each `correct`, `incorrect` or `skip`. Both values must be present; uncommitted partial drafts do not become events. |
+| `consent` | Object with version 1, `private_analysis: true`, and explicit boolean `public_aggregates` permission. |
+| `event_id` | 64 lowercase hex content-addressed SHA-256 identifier computed according to the implementation's canonical event serialization, excluding event_id itself; this is deduplication, not cryptographic proof of a real person's identity. |
+
+The strict schema contains no text, audio, free notes, source filenames or raw reviewer identifiers. An accepted newer revision supersedes the earlier item decision; duplicate events are idempotent; stale or conflicting revisions and conflicting consent are rejected. Sender consent is scoped to the study, configured recipient and participant; a separately enabled scope produces a new contributor pseudonym. Pseudonym counts cannot establish distinct people. The local queue state adjacent to the rating journal and the config remain private and are not wire artifacts. A skip stays a skip; paired quality comparisons exclude any pair with a skipped side. The collector records its own receipt time, not the original time of the listener's judgment.
+
+A separate explicit removal event has `schema_version: 1`, `kind: revoke`, `study`, `contributor`, `event_id`, and `consent` version 1 with both booleans false. It contains no item verdicts. The collector removes active ratings and prior rating-event hashes for that contributor and keeps a revoked-key tombstone; a delayed rating cannot reactivate it. Stop locally first, then request removal explicitly and wait for accepted or duplicate acknowledgement. Prior exports, backups or copies cannot be recalled automatically.
+
+The private collector export maps hashed items back to exact local manifest IDs and retains revision, source, consent and receipt provenance for local analysis. `--aggregate-permission-only` only filters raw rows by separate permission; it is not an anonymized report and is not public-safe by itself. A current private report reads the latest accepted active feedback directly from the collector DB. `adaptive.py report` also recomputes from an explicit local journal/snapshot; results are descriptive experimental rankings for exact matched items, not universal pronunciation rules. Only explicit `select-preview --experimental` can select an existing local WAV candidate, and it abstains for insufficient or conflicting evidence. Neither report nor preview modifies model weights.
+
+## Private training curation queue
+
+`training_candidates.py` is a private, offline **advisory curation** gate for fully reviewed ASR transcript outputs; it rejects word-level A/B ratings as training inputs. It does not open a voice model, train, copy speech or transcripts into its report, or make rights claims on behalf of an operator.
+
+Inputs are the exact ASR review manifest and matching WAVs, two or more private human-transcript journals, a distinct operator-attested rights manifest and a frozen source-group split policy. Use `--purpose asr` or `--purpose tts`; `--book-only` adds a strict matching ebook/audiobook source requirement if applicable. Two distinct agreeing full-transcript reviewer identifiers are required for an advisory candidate, but identifiers do not establish truly independent people or native competence.
+
+Rights root: UTF-8 JSON with `schema_version: 1`, `kind: training-curation-rights`, `study`, and `items`. For each item use exactly:
+
+- `id`, `audio_sha256`, `source_group`, `start_ms`, `end_ms`: match the review manifest.
+- `operator`, `checked_at` (timezone-aware ISO 8601), `evidence_ref`: private responsible-operator/evidence references, not published proof.
+- Explicit Booleans `source_rights_verified`, `speaker_consent_verified`, `asr_training_permitted`, `tts_voice_training_permitted`, `withdrawn`, and `ebook_audiobook_match_attested`. A program checks those declarations, not the underlying legal/ethical evidence.
+- `speaker_group`, `source_pair_ref` (nullable private references), `source_kind` (ebook_audiobook, other_audio, video_reference, or unknown).
+
+Split root: `schema_version: 1`, `kind: training-curation-split`, `study`, `groups` with `source_group` and `split` (candidate_pool, development, holdout, excluded), `protected_source_groups`, and `protected_audio_sha256`. A protected/development/holdout source cannot enter the advisory candidate pool; the tool checks for leakage within the supplied metadata. In book-only mode a represented ebook/audiobook pair with a protected source group must itself be excluded; a video reference is not eligible. The actual matched audio and transcript still require human verification.
+
+Output: a new private JSON queue, kind `private-training-curation-queue`, with candidate-for-manual-admission flags, exclusion reasons and aggregate summary. All entries remain `training_eligible: false`, `admitted_training_items: 0`, `training_started: false`, `model_weights_changed: false`. Use the queue only for a separate, explicitly authorized review of candidate suitability. Do not send it to the feedback collector, publish private IDs or treat this tool as an automatic dataset builder. Separate speaker permissions and source evidence, independent native review and real held-out quality checks are preconditions for any later training.
+
+## Private book punctuation baseline
+
+This optional text-only baseline accepts a private JSON manifest with rights-cleared whole texts. Each `source_group` is a distinct, opaque whole-book grouping chosen before evaluation. No real book files are shipped. Example schema with a placeholder digest (replace it with the actual SHA-256 of your authorized UTF-8 text):
+
+```json
+{
+  "schema_version": 1,
+  "kind": "private-punctuation-books",
+  "books": [
+    {
+      "source_group": "book-01",
+      "text": "book-01.txt",
+      "sha256": "<64 lowercase hexadecimal characters>",
+      "private_text_asr": true
+    }
+  ]
+}
+```
+
+The example shows one entry; evaluation requires at least three independently grouped whole books. Each text is a local relative path (no path escapes), maximum 16 MiB, strictly UTF-8. Duplicate texts are refused. `private_text_asr: true` is an explicit declaration for this private purpose, not proof of rights or permission to train/release. Default candidate gate: minimum three examples, two distinct source groups, score 0.85. Evaluation leaves one whole group out at a time and reports aggregate mark precision/recall/F1, with no source identifiers or learned contexts in the report. It assumes correct word boundaries, not speech-recognition quality. Keep results private until authorized.
+
+`suggest` reads a separate private transcript file and writes to a new private JSON outside the application source. The output retains original text, proposed candidate, exact insertion offsets, evidence, and a required human review flag. It never replaces words or case, deletes existing punctuation, guesses final punctuation, or persists learned contexts/model weights. A candidate may have zero insertions; no quality improvement follows. Review against the underlying audio. Do not publish the books, raw transcript, or learned evidence.

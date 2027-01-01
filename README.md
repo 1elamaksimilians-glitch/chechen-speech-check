@@ -1,12 +1,42 @@
 # Chechen Speech Check
 
-**v0.2.1-alpha: an experimental, local-first pronunciation review tool for speech developers.** Listen to two renders of the same sentence, judge only the selected word or span in its context, and find which errors a candidate model fixes or introduces. No model or cloud account is required.
+**Stop guessing whether your speech model got better. Find pronunciation regressions before you ship.**
+
+Making a Chechen audiobook or children's story? A new setting can fix one word while breaking another.
+
+**For a developer:** use your own recordings or model locally. Compare two versions, get a report of what improved or got worse, rank exact recorded candidates for retesting, and export a private shortlist for manual review. Free, and no obligation to share.
+
+**For a reviewer:** listen to one short recording, tap Correct, Incorrect or Skip. The next recording appears automatically. After the second answer the pair is saved. No model or account needed.
+
+**Real check:** one native speaker reviewed eight familiar examples. The candidate fixed one mistake, broke five previously correct examples, and left two wrong. Original 5/8; candidate 1/8. This is not model-wide accuracy.
+
+Optional consent can send future saved judgments to a configured local collector, without audio, text or notes. No automatic model training or correction. **v0.2.2-alpha is experimental, local-first software, not a public collection service.**
+
+**Start in three steps**
+
+1. [Launch the local demo](#1-try-it-in-five-minutes).
+2. [Use your own recordings or model](#2-compare-your-own-speech), or [use the optional local MMS adapters](LOCAL_MODELS.md).
+3. Listen and tap the three answer buttons; the developer reads the report.
+
+Just want to hear text? [Optional local Speak page](LOCAL_MODELS.md#hear-a-short-text-in-your-browser-optional-baseline) uses an existing permitted MMS model, with no claimed pronunciation correction.
+
+[Optional coding-assistant prompt](INTEGRATION.md) · [Feedback flow and privacy](FEEDBACK.md) · [Development and learning plan](V03_PRODUCT_AND_LEARNING_PLAN.md)
 
 [Русский](README_RU.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Research evidence](SOURCE_AUDIT.md) · [Release checks](RELEASE_CHECKS.md)
 
 ## 1. Try it in five minutes
 
-Download the source archive from this project's release page (or on GitHub choose Code > Download ZIP), then extract it. Alternatively, clone the repository. Open a terminal in the extracted folder containing `server.py`. You need Python 3.10+ and a modern browser. There is no dependency installation, API key, GPU, or model download.
+For v0.2.2-alpha, download the version source archive or clone the matching repository tag. Open a terminal in the folder containing `server.py`. You need Python 3.10+ and a modern browser. The core review app needs no dependency installation, API key, GPU, or model download. [Optional model adapters](LOCAL_MODELS.md) need your own pre-provisioned compatible model environment.
+
+**One-command start:** on Windows double-click `START_DEMO.cmd` (Python must already be installed), or open the source folder in a terminal:
+
+```console
+python quickstart.py
+```
+
+On Windows use `py -3 quickstart.py` if needed; on Linux/macOS use `python3 quickstart.py`. The launcher selects an available loopback port and opens your browser. It saves demo judgments in the private study-specific journal under your home folder (`~/.chechen-speech-check/`); it prints the actual address. Supply an explicit private `--ratings` path if you plan to analyze the journal separately. No package installation, model fetch or feedback connection is performed by default. Ctrl+C stops the foreground server. Use `--no-browser` to print the address instead of opening a browser. To resume on a different automatically selected port, retain and restore your private reviewer ID, or use an explicit stable free port and the same browser profile.
+
+**Manual/advanced start** (with your own journal path):
 
 Windows (PowerShell):
 
@@ -22,15 +52,15 @@ python3 --version
 python3 server.py --dataset demo/manifest.json --ratings local/ratings.jsonl --port 8765
 ```
 
-Open **http://127.0.0.1:8765/** on the same computer. Listen to both variants, choose correct, incorrect or skip for the highlighted word on each side, save the pair, and advance to the next item. Press Ctrl+C in the terminal to stop the server. Use the same browser profile to resume. These examples use port 8765; choose a different unused port if necessary and open the URL printed at startup.
+Open **http://127.0.0.1:8765/** on the same computer. The default quick review shows one recording at a time. Listen and choose Correct, Incorrect or Skip for the highlighted word. Your first choice opens the second take; your second choice saves the whole pair and advances automatically. No separate Save click is needed in quick review. You can go back to the first take before submission or explicitly revisit a saved pair. If saving fails, the current pair remains available for retry. Press Ctrl+C in the terminal to stop the server. Use the same browser profile to resume. These examples use port 8765; choose a different unused port if necessary and open the URL printed at startup.
 
-The local server caps concurrent request workers. If it reports HTTP 503 (busy), wait briefly and retry; closing unused review tabs can help. A client that disconnects or stops communicating may not receive the response. If a rating save was interrupted, first check your saved progress and reload if needed. Do not edit the journal to work around a busy server. The first public alpha CI exposed a Windows overload-response issue; this patch addresses it. See [issue #4](https://github.com/1elamaksimilians-glitch/chechen-speech-check/issues/4) and the [verification record](RELEASE_CHECKS.md).
+The local server caps concurrent request workers. If it reports HTTP 503 (busy), wait briefly and retry; closing unused review tabs can help. A client that disconnects or stops communicating may not receive the response. If a rating save was interrupted, first check your saved progress and reload if needed. Do not edit the journal to work around a busy server. The first public alpha CI exposed a Windows overload-response issue; the prior 0.2.1 patch addressed it. See [issue #4](https://github.com/1elamaksimilians-glitch/chechen-speech-check/issues/4) and the [verification record](RELEASE_CHECKS.md).
 
-In Review, binary ratings become available after playback has started for that take; Skip stays available if you cannot listen. This only checks player activity, not that anyone heard or understood the audio. The interface supports search and filters for target words, incomplete pairs, skips and errors. Optional keyboard shortcuts (off by default) work only when their dedicated panel is focused, not while typing in notes: 1/2 play, Q/W/E left correct/incorrect/skip, A/S/D right correct/incorrect/skip, Enter save, [/] navigate. The mappings can be changed.
+In Review, binary ratings become available after playback has started for that take; Skip stays available if you cannot listen. This only checks player activity, not that anyone heard or understood the audio. The advanced tools provide the side-by-side review, notes, search, filters, navigation, reviewer-ID restore and reports. Open them when needed; the default is the short review. Optional keyboard shortcuts (off by default) work only when their dedicated panel is focused, not while typing in notes: 1/2 play, Q/W/E left correct/incorrect/skip, A/S/D right correct/incorrect/skip, Enter save, [/] navigate. The mappings can be changed.
 
 **The six bundled WAVs are original synthetic non-speech test tones.** They verify playback, blinding, rating, saving and export. Use dummy ratings to try them; they cannot establish pronunciation quality. See [demo provenance](demo/README.md).
 
-After saving at least one demo pair, inspect the local report or run the analyzer in another terminal in the same folder (on Windows replace `python3` with `py -3` or `python`):
+After a demo pair has been saved automatically, inspect the local report in the review tools. To generate a file from the earlier manual-start example, run the analyzer in a second terminal (use your explicitly chosen private ratings path, or the default study-specific journal under your home folder, if you used the one-command launcher):
 
 ```console
 python3 analyze.py --dataset demo/manifest.json --ratings local/ratings.jsonl --out local/report.json
@@ -74,10 +104,10 @@ Here, `text[7:11]` is `read`. Offsets are **Unicode code points**, start inclusi
 python3 prepare_dataset.py --items ../private/items.tsv --audio-a ../private/baseline --audio-b ../private/candidate --output ../private/listening-set
 ```
 
-Use the generated manifest as the dataset. This imports recordings you already own or have permission to use, not a shared corpus.
+Use the generated manifest as the dataset. This imports recordings you already own or have permission to use, not a shared corpus. If you already have a compatible licensed local MMS-TTS model, the [optional TTS adapter](LOCAL_MODELS.md#generate-two-speech-variants-tts) can instead generate matched pairs; no model is included.
 
 ```console
-python3 server.py --dataset ../private/listening-set/manifest.json --ratings ../private/study-ratings.jsonl --port 8765
+python quickstart.py --dataset ../private/listening-set/manifest.json --ratings ../private/study-ratings.jsonl --port 8765
 ```
 
 4. Keep model identities and the A/B mapping private during review. The left/right order is randomly assigned; exact numerical balance is not guaranteed. A judgment concerns only the highlighted span, not the entire sentence. A skip is excluded from binary correctness; missing answers are not errors.
@@ -90,7 +120,7 @@ A compatible v0.1 bound ratings journal can be resumed in v0.2; keep a backup an
 
 If you already have permission to compare your own short model outputs, this is a small practical trial, not a representative benchmark:
 
-1. **2 min:** run the synthetic demo and confirm the two players, highlight, rating and saved progress work. Record your app version (`python3 server.py --version`), Python version, OS and browser.
+1. **2 min:** run the synthetic demo and confirm both recordings play, the target is highlighted, and rating and saved progress work. Record your app version (`python3 server.py --version`), Python version, OS and browser.
 2. **3–5 min:** select 3–5 brief new sentences with one clear target each. Prepare two matched WAVs per sentence using your own authorized A/B renders; use the importer above, with the target span chosen before evaluation. For exact offsets, Python's `text.index(target)` and `start + len(target)` count code points; if the word repeats, specify the intended occurrence.
 3. **3–5 min:** start the private manifest with a fresh journal, listen in random order and assess each take without opening the unblinded report. Skip if unsure. Reopen or refresh once to confirm saved ratings resume. Do not edit the WAVs or study journal.
 4. **2 min:** read the local paired report. Check that the selected occurrence is highlighted, both takes play, ratings persist, and `dataset_binding.status` is verified. For 3–5 fully assessed items by one reviewer the paired denominator must match that count; any skip reduces it. Improvements + regressions + both-correct + both-incorrect must equal the paired denominator. A candidate may legitimately be worse; the tool passes when its counts agree with the recorded decisions, not when B wins.
@@ -112,7 +142,7 @@ python3 analyze.py --dataset ../private/listening-set/manifest.json --ratings ..
 
 The analyzer recomputes the digest from the ordered item IDs, text, target offsets and WAV bytes before using bound ratings. If it differs, analysis fails. Legacy ratings with no digest are explicitly reported as `dataset_binding.status = unverified`; do not combine them with verified rows. The digest shows that the recordings and targets belong to the same study, not that any particular rating is truthful or authorized.
 
-## 4. Optional contribution workflow
+## 4. Optional manual contribution workflow
 
 Raw export is for the current reviewer's saved decisions and may reveal canonical A/B labels; export after completing the blind review. It can contain private text notes and a reviewer ID. Do not send it by default.
 
@@ -136,7 +166,22 @@ python3 pronunciation.py --text "к1ант, хьо" --plan-commas
 
 It keeps the original text, proposes conservative Unicode/palochka normalization separately, flags ambiguous forms, and lists punctuation boundary candidates. Numeric content and URLs are protected. A user-supplied local `--rules rules.json` can propose an explicitly context-scoped replacement; matches are exact and conflicts are not silently resolved. With `--target-start` and `--target-end` the proposed spans are bound to your original text. This is diagnostic candidate generation only: no synthesis, automatic language correction, inference of stress, audio timing or model updates. Every proposed pronunciation or comma strategy still requires a matched listening comparison. See the [format contract](FORMATS.md) and [model plan](MODEL_DEVELOPMENT_PLAN.md).
 
+### Optional book-based punctuation suggestions
+
+The separate text-only `text_restoration.py` baseline can suggest punctuation in an unpunctuated transcript using recurring contexts from your own rights-cleared book texts. It preserves all words, their case and existing punctuation; it never replaces words or judges grammar. The default gate requires at least three examples, at least two distinct source groups and a score of at least 0.85. It can abstain completely, which is not an improvement. Audio/ASR recognition itself is unchanged.
+
+Prepare a private UTF-8 manifest following the [punctuation baseline format](FORMATS.md#private-book-punctuation-baseline), keeping whole source books separate. First evaluate the baseline on held-out whole books, then generate unverified candidates for human review:
+
+```console
+python text_restoration.py evaluate --books ../private/books.json
+python text_restoration.py suggest --books ../private/books.json --input ../private/raw-asr.txt --out ../private/new-punctuation-candidate.json
+```
+
+Whole-book evaluation reports only aggregate precision/recall/F1 on oracle word boundaries, not ASR accuracy or spelling/grammar quality. The private suggestion output preserves the original and lists exact insertions with evidence; no learned contexts or book corpus are bundled or published. Verify every candidate against the actual audio, and keep a separate new holdout before using any rule operationally.
+
 ## 6. Optional local transcript review adapter
+
+Use existing ASR suggestions, or generate suggestions locally with the [optional MMS-ASR adapter](LOCAL_MODELS.md#generate-transcript-suggestions-asr) if you already have a compatible licensed model and dependencies. Human correction, not the recognizer, provides the reviewed transcript.
 
 If you already have precomputed ASR transcript suggestions for an authorized audio segment (for example conversation and book recognizers), `asr_review.py` prepares a separate editable human-review template. It runs without a GPU or a recognizer model; it does not operate the recognizers or replace the listening interface. It does not import historical private review forms.
 
@@ -160,6 +205,16 @@ python3 asr_review.py ingest --review ../private/asr-review.json --answers ../pr
 
 Use new output filenames. See [the adapter schema](FORMATS.md#optional-transcript-review-adapter) to prepare the original suggestions. The adapter verifies bound local audio, retains recognition provenance and explicit rights declarations, and marks all ingested records as **not training-eligible**. A permission declaration is not proof of permission, and a human transcript is not a pronunciation score or a confirmed training target. No public model, automation, ASR accuracy comparison, or training follows from creating a review template.
 
+## Optional future training curation (not a trainer)
+
+Actual new model training is separate from rating and feedback. If you have full transcripts from human review of authorized natural speech, a frozen source-group split, and purpose-specific rights and consent evidence, the private `training_candidates.py` tool can prioritize clips for a human admission check. It requires agreeing full-transcript reviews and distinguishes ASR training permission from TTS voice training permission. Choose `--book-only` for explicitly attested matched ebook/audiobook material; a printed book is not automatic ground truth for audio.
+
+```console
+python3 training_candidates.py --review ../private/asr-review.json --transcripts ../private/review-first.jsonl --transcripts ../private/review-second.jsonl --rights ../private/rights.json --split ../private/split.json --purpose asr --book-only --out ../private/new-curation-queue.json
+```
+
+This command accepts no A/B pronunciation labels as training examples, reads no voice model, runs no training and admits **zero training items**. A candidate still requires verified independent human review, actual source rights, consent, and leakage/quality checks before any separately approved training batch. Its queue stays private, including identifiers and reasons for rejection. See [the curation schema](FORMATS.md#private-training-curation-queue) and [the separate model plan](V03_PRODUCT_AND_LEARNING_PLAN.md).
+
 ## Why this exists
 
 A historical private Chechen-language pilot contained 547 binary decisions across 65 words from one reviewer; skipped entries were kept separate. These were not paired A/B judgments. A separate small matched internal listening test with familiar contexts rated A correct on 5/8 cases and B on 1/8: 1 improvement, 5 regressions, 0 both-correct, 2 both-wrong. That negative result matters: a proposed change made the selected cases worse overall. It does not estimate overall pronunciation accuracy, independent adoption or new-phrase generalization.
@@ -172,7 +227,7 @@ We aim to reduce the time and ambiguity of native-speaker review and help develo
 
 ## Scope, privacy and licensing
 
-This release supports local review, reporting and explicitly opted-in contribution packages. It does not synthesize voices, train or automatically correct a model, certify an accent, or turn judgment labels into supervised speech waveforms. Context findings are hypotheses. No data uploads or required API calls are performed by the application.
+This development version supports local review, reporting, manual contribution packages and a separately enabled, consent-scoped feedback loop for a local collector. Offline local review is the default and has no external API requirement. When the optional feedback connection is configured and the listener consents, minimal decisions are queued for the designated collector, not recordings, sentence text or notes. The core review app does not synthesize voices. Optional pre-provisioned local adapters can synthesize A/B test inputs or suggest transcripts, but none of these features trains or automatically corrects a model, certifies an accent, or turns judgment labels into supervised speech waveforms. Context findings and candidate rankings are hypotheses. See [feedback data flow and privacy](FEEDBACK.md).
 
 Keep the app on loopback and use trusted local datasets and users; do not expose it through a public tunnel or treat a pseudonym as authentication. See [security policy](SECURITY.md) for reporting risks.
 

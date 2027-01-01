@@ -2,6 +2,18 @@
 
 Dates and version numbers refer to the software, not a released speech model.
 
+## v0.2.2-alpha - local opt-in feedback and retest prototype
+
+- One-command quickstart with an available loopback port, optional Windows launcher, private default journal and no installation or feedback by default. Simpler native-speaker onboarding: a quick one-take-at-a-time review with three verdict buttons and automatic pair save/advance; advanced review tools remain available. Local review remains the default; optional study-scoped future feedback requires explicit consent, with separate aggregate-publication permission.
+- Local sender outbox and loopback collector for minimal hashed/revisioned paired decisions. Local saving is independent of delivery; retry and withdrawal states are distinct. No recording, source text or notes are sent through this path.
+- Collector status/private exports and an on-demand latest-feedback candidate ranking and retest workflow; explicit experimental preview of existing local candidates, conflict/insufficient-evidence abstention, no automatic promotion.
+- Document the product and learning plan, privacy boundaries, and a synthetic local feedback workflow. Historical pilot numbers remain distinct from independent adoption, language quality or model training.
+- Optional offline local MMS-TTS preparation/single baseline, a simple local browser Speak page, and MMS-ASR suggestion adapters for pre-provisioned compatible licensed weights. No model files or dependencies bundled; no automatic weights training or promotion.
+- Add optional source-separated book text punctuation suggestions and whole-book holdout evaluation. Words/case and existing punctuation are preserved; no grammar/ASR correction or training claim, and no book corpus is included.
+- The separate offline ASR transcription correction form remains private. An optional full-transcript curation queue adds manual rights/consent and split checks for future ASR/TTS research, including a book-only path. It admits no training items and does not change model weights.
+
+This is experimental software, not a hosted service or an improved speech model. Its feature set was previously labelled v0.3.0-alpha in an internal source archive; the public version numbering follows the incremental release sequence. No earlier public tags are implied. The release checklist records actual local verification separately from eventual hosted CI and external use.
+
 ## v0.2.1-alpha - Windows overload bugfix
 
 - The [first public CI run](https://github.com/1elamaksimilians-glitch/chechen-speech-check/actions/runs/53054474115) caught a connection-aborted failure on both Windows runners when the server was deliberately saturated; both Ubuntu runners passed. Tracked in [issue #4](https://github.com/1elamaksimilians-glitch/chechen-speech-check/issues/4). Earlier local passes did not establish an all-platform pass.
@@ -9,7 +21,7 @@ Dates and version numbers refer to the software, not a released speech model.
 - Retain the strict 503 expectation for an ordinary request under saturation, check after an excess client disconnects or stalls, and check worker recovery. Test verified audio spooling separately; the earlier regression is not dropped.
 - No changes to the pronunciation/ASR workflow, study or contribution formats, model behavior, licensing or release data boundary.
 
-See [release verification](RELEASE_CHECKS.md) for actual local and hosted evidence. The subsequent hosted matrix is not marked passed before it runs. The previous published tag is retained.
+See [release verification](RELEASE_CHECKS.md) for actual local and hosted evidence. The subsequent hosted patch matrix passed on Windows and Ubuntu, with both tested Python versions; the earlier tag is unchanged. The previous published tag is retained.
 
 ## v0.2.0-alpha - [published experimental prerelease](https://github.com/1elamaksimilians-glitch/chechen-speech-check/releases/tag/v0.2.0-alpha)
 

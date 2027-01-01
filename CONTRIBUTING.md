@@ -31,3 +31,9 @@ Read the [community conduct](CODE_OF_CONDUCT.md) and [security reporting route](
 The local review log may contain free text and pseudonymous IDs. A contribution package is optional, separate from a raw log, and is not an upload. Review its actual contents before voluntarily delivering it to a curator. Do not reuse a contributor's permission beyond its stated scope. Public aggregate reporting requires distinct permission; the absence of private audio in a contribution does not authorize public use of the contribution itself.
 
 No generated label, transcription match or accepted PR can stand in for consent or a native listening finding. Preserve corrections and negative results. Keep model reviews and research planning separate from the public application release.
+
+## Optional automated feedback and participant care
+
+Default participation is local. For a configured feedback study, obtain explicit permission for future automatic private feedback, separately from any permission to publish anonymous aggregate statistics. Show the participant destination and actual shared fields and provide a clear stop control. Do not add old decisions automatically or interpret a consent checkbox as proof of speech/data rights. Delivery must not be required for saving an answer. See [feedback flow and withdrawal limits](FEEDBACK.md).
+
+Invite volunteers with a short, clearly scoped task, immediate progress, and a concrete indication of what their decisions help check next. Acknowledgement of a person's name or handle is optional and requires separate permission. Do not promise payment, rewards, model accuracy, adoption or grant success. Preserve uncertain and negative judgments; don't pressure listeners to agree or to provide more data. An automatic ranking is a retest aid, never permission to train or proof that a model has learned.

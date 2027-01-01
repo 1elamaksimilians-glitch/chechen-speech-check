@@ -109,7 +109,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request(item["audio_left"], headers={"Range":"bytes=17-23"})[:2], (206,left[17:24]))
         self.assertEqual(item["audio_left"], self.session()["items"][0]["audio_left"])
         old = self.payload(session, note="general", note_left="left note", note_right="right note")
-        self.assertEqual(self.json_request("/api/rate", old), (200, {"ok": True, "revision": 1}))
+        self.assertEqual(self.json_request("/api/rate", old), (200, {"ok": True, "revision": 1, "feedback":{"status":"off"}}))
         now = self.session()
         self.assertEqual(now["items"][0]["ratings"], {"left":"correct","right":"incorrect","note":"general",
                                                      "note_left":"left note","note_right":"right note"})

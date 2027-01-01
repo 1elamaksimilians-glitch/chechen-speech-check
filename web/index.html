@@ -10,10 +10,24 @@
 </head>
 <body><main>
 <header>
-  <div class="brand"><span class="symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Chechen Speech Check <span class="version">0.2.1-alpha</span></div>
+  <div class="brand"><span class="symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Chechen Speech Check <span class="version">0.2.2-alpha</span></div>
   <label><span class="sr" data-l="language">Interface language</span><select id="lang" class="lang"><option value="en">English</option><option value="ru">Русский</option></select></label>
 </header>
-<section class="hero"><div class="eyebrow" data-l="eyebrow">Listening lab · blind A/B</div><h1 data-l="heading">How does the word sound?</h1><p class="quiet" data-l="intro">Listen to both takes. Judge only the highlighted word, not the surrounding sentence.</p></section>
+<section class="hero"><h1 data-l="quickTitle">Help check pronunciation</h1><p class="quiet" data-l="quickIntro">Listen to the highlighted word. Tap an answer. The next recording appears automatically.</p></section>
+<section id="feedbackCard" class="utility feedbackCard" aria-labelledby="feedbackTitle" hidden>
+  <div class="feedbackHeading"><strong id="feedbackTitle" data-l="feedbackTitle">Optional feedback</strong><span id="feedbackBadge" class="badge"></span></div>
+  <p id="feedbackDestination" class="quiet small"></p>
+  <div id="feedbackChoices" hidden>
+    <p class="quiet small" data-l="feedbackDisclosure">Only completed pairs saved after you opt in are sent: study and pseudonymous item/contributor identifiers, ratings (including skip), revision and consent. No voice, sentence text, notes or raw reviewer ID. The recipient may see network metadata.</p>
+    <label class="check" id="feedbackPublicLabel"><input id="feedbackPublic" type="checkbox"> <span data-l="feedbackPublic">Optional: allow non-identifying public aggregate counts (choose before enabling).</span></label>
+    <label class="check feedbackOpt"><input id="feedbackAllow" type="checkbox"> <span data-l="feedbackAllow">I allow automatic feedback for future saved answers.</span></label>
+    <button id="feedbackPrivate" type="button" data-l="feedbackPrivate">Continue privately</button>
+  </div>
+  <div class="feedbackButtons"><button hidden id="feedbackShow" type="button" data-l="feedbackShow">Feedback options</button><button hidden id="feedbackStop" type="button" data-l="feedbackStop">Stop sharing</button><button hidden id="feedbackRetry" type="button" data-l="feedbackRetry">Retry pending</button><button hidden id="feedbackRemove" type="button" data-l="feedbackRemove">Request removal of sent feedback</button><button hidden id="feedbackCheck" type="button" data-l="feedbackCheck">Check status</button></div>
+  <p id="feedbackStatus" class="quiet small" role="status" aria-live="polite"></p>
+</section>
+<details id="toolsDisclosure" class="utility"><summary data-l="moreTools">More tools and settings</summary>
+  <div class="nav"><button type="button" id="quickModeBtn" data-l="quickModeBtn" aria-pressed="true">Quick review</button><button type="button" id="advancedModeBtn" data-l="advancedModeBtn" aria-pressed="false">Advanced review</button></div>
 <nav class="views" aria-label="Sections">
   <button id="reviewTab" type="button" class="active" data-l="reviewTab" aria-pressed="true">Review</button>
   <button id="reportTab" type="button" data-l="reportTab" aria-pressed="false">Report &amp; follow-ups</button>
@@ -26,11 +40,13 @@
   <div class="formrow"><label for="restoreID" data-l="restoreID">Restore ID</label><input id="restoreID" type="text" maxlength="32" spellcheck="false" autocomplete="off" data-p="restorePlaceholder" placeholder="32 hex characters"><button type="button" id="restoreBtn" data-l="restoreBtn">Use ID</button></div>
   <p id="idStatus" role="status" class="notice"></p>
 </details>
+</details>
 <section id="reviewView" class="card" aria-label="Review">
 <div id="loading" role="status" data-l="loading">Loading the local dataset…</div><button hidden id="retry" type="button" data-l="retry">Try again</button>
 <div id="reviewContent" hidden>
   <div class="meter"><span id="position"></span><span id="count"></span></div><progress id="progress" max="1" value="0" aria-label="Saved pairs"></progress>
   <div class="progressSummary" id="progressSummary" role="status"></div>
+  <details class="utility reviewTools" id="reviewTools"><summary data-l="reviewTools">Find examples or set keyboard shortcuts</summary>
   <div class="searchbar">
     <label class="sr" for="filter" data-l="filterLabel">Filter examples</label>
     <select id="filter"><option value="all" data-l="all">All pairs</option><option value="unreviewed" data-l="unreviewed">Unreviewed</option><option value="skip" data-l="withSkip">With skips</option><option value="errors" data-l="withErrors">With errors</option></select>
@@ -44,23 +60,39 @@
     <p class="quiet small" data-l="shortcutHelp">Click or tab to the keyboard focus area to use the keys. Press Tab to leave. Click a key button to reassign it, then press the desired physical key; Escape cancels.</p>
     <div id="keyMappings" class="keyMappings"></div><button type="button" id="resetKeys" data-l="resetKeys">Reset keys</button><span id="keyStatus" class="notice" role="status"></span>
   </details>
+  </details>
   <button hidden id="keyPad" type="button" class="keyPad" data-l="keyPad">Keyboard focus area · click or tab here</button>
   <div id="emptyFilter" hidden><p data-l="emptyFilter">No pairs match the current filters.</p></div>
   <div id="review" hidden>
     <div class="eyebrow" data-l="context">Chechen · in context</div>
     <p class="sentence" id="sentence" lang="ce" tabindex="-1" aria-describedby="targetAnnouncement"></p><span id="targetAnnouncement" class="sr"></span>
-    <div id="samples" class="samples"></div>
+    <div id="quickHolder" hidden>
+      <div id="quickPrior" hidden><p class="quiet" data-l="quickPrior">This pair has already been saved. Re-review only if you intend to change it.</p><button id="quickReopen" type="button" class="primary" data-l="quickReopen">Review again</button></div>
+      <div id="quickActive" hidden>
+        <div class="quickStep"><strong id="quickTake" tabindex="-1"></strong><span id="quickPartial" class="quiet small" aria-live="polite"></span></div>
+        <div id="quickPlayer"></div>
+        <div class="quickAnswers" role="group" aria-label="Rating">
+          <button type="button" class="answerCorrect" data-quick-rate="correct" data-l="correct">Correct</button>
+          <button type="button" class="answerIncorrect" data-quick-rate="incorrect" data-l="incorrect">Incorrect</button>
+          <button type="button" class="answerSkip" data-quick-rate="skip" data-l="skip">Skip</button>
+        </div>
+        <div class="nav quickBack"><button id="quickBackBtn" hidden type="button" data-l="quickBackBtn">Back to first recording</button><button id="quickRetry" class="primary" hidden type="button" data-l="quickRetry">Retry saving this pair</button></div>
+      </div>
+    </div>
+    <div id="advancedHolder"><div id="samples" class="samples"></div>
     <p class="quiet small help" data-l="listenHelp">Play each recording before giving a correct or incorrect rating. Playback confirms only that the player started, not that anyone heard or understood the audio. Skip if unsure or unable to listen.</p>
     <div class="note"><label for="note" data-l="noteLabel">Context note (optional)</label><textarea id="note" rows="2" maxlength="1000" aria-describedby="hint"></textarea><p id="hint" class="quiet" data-l="noteHint">Use this note for observations applying to both takes or other words. Use the per-take notes for a specific recording. No personal details.</p></div>
     <div class="actions"><div class="nav"><button type="button" id="prev" data-l="prev">Previous</button><button type="button" id="next" data-l="next">Next</button></div><button class="primary" type="button" id="save" data-l="save">Save ratings &amp; continue</button></div>
+    </div>
   </div>
+  <div id="impactPanel" class="impact"><strong data-l="impactTitle">Your review helps</strong><p id="impactStatus" class="quiet small" role="status" aria-live="polite"></p><p id="impactNext" class="quiet small"></p><p class="quiet small" data-l="impactDisclaimer">These are observations for the next test. No model weights have been trained or changed by saving a rating.</p><button id="finishBtn" type="button" data-l="finishBtn" hidden>Finish for now · Results</button></div>
 </div>
 <p id="status" class="notice" role="status" aria-live="polite"></p><button hidden id="reload" type="button" class="primary" data-l="reload">Reload page</button>
 </section>
 <section class="card" id="reportView" hidden aria-labelledby="reportTitle">
   <h2 id="reportTitle" data-l="reportTitle">Study report</h2><p class="quiet" data-l="reportHelp">Results apply to this study and its saved assessments, not the language as a whole. A skipped take does not count as an error. Follow-ups are hypotheses, not confirmed fixes.</p>
   <button type="button" id="refreshReport" data-l="refreshReport">Refresh results</button>
-  <p id="reportStatus" class="notice" role="status"></p><div id="reportBody"></div>
+  <p id="reportStatus" class="notice" role="status"></p><div id="reportBody"></div><div id="adaptiveBody"></div>
 </section>
 <section class="card" id="contribView" hidden aria-labelledby="contribTitle">
   <h2 id="contribTitle" data-l="contribTitle">Preview a data contribution</h2>

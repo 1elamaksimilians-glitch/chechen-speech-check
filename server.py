@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import secrets
 import socket
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -19,9 +20,10 @@ import time
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 from journal import Journal, JournalChanged
+from feedback_outbox import FeedbackOutbox, load_transport, empty_status, CONSENT_VERSION
 from validation import MAX_MANIFEST, MAX_WAV, MAX_ITEMS, validate_id, validate_span, validate_pcm_file
 
-VERSION = "0.2.1-alpha"
+VERSION = "0.2.2-alpha"
 DEFAULT_PORT = 8765
 MAX_WORKERS = 8
 BUSY_DISCARD_LIMIT = 64 * 1024
@@ -201,7 +203,7 @@ PUBLIC_FIELDS = ("reviewer", "id", "timestamp", "study", "revision", "a", "b", "
 
 
 class Study:
-    def __init__(self, dataset, ratings=None):
+    def __init__(self, dataset, ratings=None, feedback_endpoint=None, feedback_token_file=None):
         manifest, self.items, self.identity, self.fingerprints = _load_dataset(dataset)
         self.manifest = manifest
         self.root = manifest.parent
@@ -212,15 +214,50 @@ class Study:
             raise Invalid("Ratings require a separate regular file.")
         self.lock = threading.Lock()
         self.latest = {}
+        self.marked = []
+        self.marked_index = {}
+        self.feedback = None
+        self.feedback_error = None
+        self.feedback_transport = load_transport(feedback_endpoint,feedback_token_file,self.identity)
+        project = Path(__file__).resolve().parent
+        if self.feedback_transport is not None and rating_path.resolve().is_relative_to(project):
+            raise Invalid("Configure feedback only with a private ratings path outside the source repository.")
+        if feedback_token_file and Path(feedback_token_file).resolve().is_relative_to(project):
+            raise Invalid("Keep the feedback token file outside the source repository.")
         self.journal = Journal(rating_path)
         self.ratings = self.journal.path
         try:
+            sidecar = self.ratings.with_name(self.ratings.name + ".feedback.sqlite3")
+            if self.feedback_transport is not None or (sidecar.exists() and not sidecar.resolve().is_relative_to(project)):
+                try:
+                    self.feedback = FeedbackOutbox(self.ratings,self.identity,self.feedback_transport)
+                except (OSError,ValueError,sqlite3.Error):
+                    self.feedback_error = "Feedback state unavailable; no sends. Local ratings remain available."
             self.journal.load(self._load_record)
+            if self.feedback is not None:
+                try:
+                    self.feedback.reconcile(self.marked)
+                    self.feedback.start(self._verify_feedback_journal)
+                except (OSError,ValueError,sqlite3.Error):
+                    self.feedback_error = "Cannot reconcile feedback safely; no sends. Local ratings remain available."
+                    self.feedback.close()
+                    self.feedback = None
         except BaseException:
             self.close()
             raise
 
+    def _verify_feedback_journal(self,row=None,scope=None,event=None):
+        with self.lock:
+            self.journal.verify()
+            if row is not None:
+                rec = self.marked_index.get((row["scope"],row["uid"],row["revision"]))
+                if (rec is None or rec["reviewer"] != scope["reviewer"] or rec["a"] != event["a"] or
+                        rec["b"] != event["b"]):
+                    raise Invalid("Feedback event does not match a consent-marked local rating.")
+
     def close(self):
+        if getattr(self, "feedback", None) is not None:
+            self.feedback.close()
         if getattr(self, "journal", None) is not None:
             self.journal.close()
 
@@ -253,6 +290,11 @@ class Study:
             clean = {key: rec[key] for key in PUBLIC_FIELDS + ("left_source",) if key in rec}
             clean["revision"] = revision
             self.latest[k] = clean
+            marker = rec.get("feedback_scope")
+            if isinstance(marker,str) and re.fullmatch(r"[a-f0-9]{32}",marker):
+                marked = dict(clean,feedback_scope=marker)
+                self.marked.append(marked)
+                self.marked_index[(marker,clean["id"],revision)] = marked
         except (ValueError, UnicodeError) as err:
             raise Invalid(f"Ratings file is incompatible or invalid at line {n}; preserve the original file and restore a valid copy or select a separate --ratings file.") from err
 
@@ -311,11 +353,13 @@ class Study:
             a, b = self.sources(reviewer, uid)
         return self.verify_wave(uid, a if side == "left" else b, snapshot=True)
 
-    def save(self, reviewer, uid, left, right, note, revision, note_left="", note_right=""):
+    def save(self, reviewer, uid, left, right, note, revision, note_left="", note_right="", feedback_enabled=False):
         if left not in LABELS or right not in LABELS:
             raise Invalid("Rate both sides using correct, incorrect or skip.")
         if type(revision) is not int or revision < 0:
             raise Invalid("A nonnegative integer rating revision is required.")
+        if type(feedback_enabled) is not bool:
+            raise Invalid("Feedback intent must be a boolean.")
         for text in (note, note_left, note_right):
             if not isinstance(text, str) or len(text) > 1000:
                 raise Invalid("Optional notes must each be at most 1000 characters.")
@@ -336,12 +380,84 @@ class Study:
             for key, value in (("note", note), ("note_" + a, note_left), ("note_" + b, note_right)):
                 if value:
                     rec[key] = value
+            feedback_result = {"status":"off"}
+            marker = None
+            if feedback_enabled and self.feedback is None and self.feedback_error:
+                feedback_result = {"status":"error"}
+            if feedback_enabled and self.feedback is not None:
+                try:
+                    marker = self.feedback.marker(reviewer)
+                except (OSError,ValueError,sqlite3.Error):
+                    feedback_result = {"status":"error"}
+                    self.feedback_error = "Feedback consent could not be verified; local rating saved without sharing."
+            if marker is not None:
+                rec["feedback_scope"] = marker
             try:
                 self.journal.append(enc(rec) + b"\n")
             except OSError as err:
                 raise JournalChanged("Journal write failed; preserve the file before recovery.") from err
             self.latest[(reviewer, uid)] = rec
-            return rec["revision"]
+            if marker is not None:
+                marked = dict(rec)
+                self.marked.append(marked)
+                self.marked_index[(marker,uid,rec["revision"])] = marked
+                try:
+                    events = self.feedback.reconcile([rec])
+                    event_id = events.get((reviewer,uid,rec["revision"]))
+                    if event_id:
+                        feedback_result = {"status":"queued","event_id":event_id}
+                except (OSError,ValueError,sqlite3.Error):
+                    feedback_result = {"status":"error"}
+                    self.feedback_error = "Feedback queue unavailable; rating saved locally. Retry or restart."
+            return rec["revision"], feedback_result
+
+    def feedback_status(self, reviewer):
+        if self.feedback is not None:
+            try:
+                result = self.feedback.status(reviewer)
+                if self.feedback_error:
+                    result["last_error"] = self.feedback_error
+                return result
+            except (OSError,ValueError,sqlite3.Error):
+                self.feedback_error = "Feedback state unavailable; no further sends."
+        return empty_status(False,self.feedback_transport.endpoint if self.feedback_transport else None,self.feedback_error)
+
+    def set_feedback_consent(self, reviewer, enabled, version, private_analysis, public_aggregates):
+        if (type(enabled) is not bool or type(version) is not int or version != CONSENT_VERSION or
+                type(private_analysis) is not bool or type(public_aggregates) is not bool or
+                private_analysis != enabled or (not enabled and public_aggregates)):
+            raise Invalid("Explicit versioned feedback consent is required.")
+        if self.feedback is None:
+            if enabled:
+                raise Invalid("No usable feedback collector is configured.")
+            return self.feedback_status(reviewer)
+        if enabled:
+            self.verify_binding()
+            self._verify_feedback_journal()
+        self.feedback.set_consent(reviewer,enabled,version,private_analysis,public_aggregates)
+        if enabled:
+            self.feedback.start(self._verify_feedback_journal)
+        self.feedback_error = None
+        return self.feedback_status(reviewer)
+
+    def retry_feedback(self, reviewer):
+        if self.feedback is None:
+            raise Invalid("No usable feedback collector is configured.")
+        with self.lock:
+            self.journal.verify()
+            rows = [r for r in self.marked if r["reviewer"] == reviewer]
+            self.feedback.reconcile(rows)
+        self.feedback.retry(reviewer)
+        self.feedback.start(self._verify_feedback_journal)
+        self.feedback_error = None
+        return self.feedback_status(reviewer)
+
+    def remove_feedback(self, reviewer, confirm):
+        if self.feedback is None:
+            raise Invalid("No usable feedback collector is configured.")
+        self.feedback.removal(reviewer,confirm)
+        self.feedback.start(self._verify_feedback_journal)
+        return self.feedback_status(reviewer)
 
     def verify_binding(self):
         # A local report or opt-in package is claimed to refer to the current
@@ -554,7 +670,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Invalid("Only relative request paths accepted.")
         path = unquote(parts.path, errors="strict")
         if self.command == "POST":
-            if path not in ("/api/rate", "/api/contribution"):
+            if path not in ("/api/rate", "/api/contribution", "/api/feedback/consent",
+                            "/api/feedback/retry", "/api/feedback/remove"):
                 return self.reply(404, {"error": "Not found."})
             if self.headers.get_content_type() != "application/json" or "Transfer-Encoding" in self.headers:
                 return self.reply(415, {"error": "Send application/json."})
@@ -569,6 +686,13 @@ class Handler(BaseHTTPRequestHandler):
             if not self.check_context(data.get("study"), data.get("epoch")):
                 return self.stale_context()
             reviewer = self.check_reviewer(data.get("reviewer"))
+            if path == "/api/feedback/consent":
+                return self.reply(200,self.study.set_feedback_consent(reviewer,data.get("enabled"),data.get("version"),
+                                                                      data.get("private_analysis"),data.get("public_aggregates")))
+            if path == "/api/feedback/retry":
+                return self.reply(200,self.study.retry_feedback(reviewer))
+            if path == "/api/feedback/remove":
+                return self.reply(200,self.study.remove_feedback(reviewer,data.get("confirm")))
             if path == "/api/contribution":
                 from contribution import build_package
                 self.study.verify_binding()
@@ -580,20 +704,32 @@ class Handler(BaseHTTPRequestHandler):
             for key in ("heard_left", "heard_right"):
                 if key in data and type(data[key]) is not bool:
                     raise Invalid("Optional playback flags must be booleans.")
-            revision = self.study.save(reviewer, uid, data.get("left"), data.get("right"), data.get("note", ""),
-                                       data.get("revision"), data.get("note_left", ""), data.get("note_right", ""))
-            return self.reply(200, {"ok": True, "revision": revision})
-        if path in ("/api/items", "/api/audio", "/api/export", "/api/report", "/api/summary"):
+            revision,feedback = self.study.save(reviewer, uid, data.get("left"), data.get("right"), data.get("note", ""),
+                                                data.get("revision"), data.get("note_left", ""), data.get("note_right", ""),
+                                                data.get("feedback_enabled",False))
+            return self.reply(200, {"ok": True, "revision": revision, "feedback": feedback})
+        if path in ("/api/items", "/api/audio", "/api/export", "/api/report", "/api/summary",
+                    "/api/adaptive", "/api/feedback/status"):
             params = parse_qs(parts.query, keep_blank_values=True, max_num_fields=5)
             if any(len(v) != 1 for v in params.values()):
                 raise Invalid("Duplicate parameter.")
-            if path in ("/api/audio", "/api/report", "/api/summary", "/api/export"):
+            if path in ("/api/audio", "/api/report", "/api/summary", "/api/export", "/api/adaptive", "/api/feedback/status"):
                 if not self.check_context(params.get("study", [None])[0], params.get("epoch", [None])[0]):
                     return self.stale_context()
             reviewer = self.check_reviewer(params.get("reviewer", [None])[0])
             if path == "/api/items":
                 return self.reply(200, {"study": self.study.identity, "epoch": self.study.epoch,
                                         "items": self.study.list_items(reviewer)})
+            if path == "/api/feedback/status":
+                return self.reply(200,self.study.feedback_status(reviewer))
+            if path == "/api/adaptive":
+                from adaptive import build_priority_report
+                self.study.verify_binding()
+                hashes = {uid:{side:self.study.fingerprints[item["audio_" + side]][1]
+                               for side in ("a","b")} for uid,item in self.study.items.items()}
+                report = build_priority_report(self.study.items,self.study.canonical_records(reviewer),
+                                               self.study.identity,audio_hashes=hashes)
+                return self.reply(200,report)
             if path in ("/api/report", "/api/summary"):
                 from analyze import build_review_report
                 self.study.verify_binding()
@@ -646,8 +782,8 @@ class Handler(BaseHTTPRequestHandler):
                              "code": "study_changed"})
         except (ValueError, UnicodeError) as err:
             self.reply(400, {"error": str(err)})
-        except OSError:
-            self.reply(500, {"error": "Local file unavailable. Check your dataset and ratings location."})
+        except (OSError,sqlite3.Error):
+            self.reply(500, {"error": "Local file unavailable. Check your dataset, feedback state and ratings location."})
 
     do_HEAD = do_GET = do_POST = process
 
@@ -658,12 +794,14 @@ def main():
     parser.add_argument("--ratings", help="Private JSONL journal (default: user home, per dataset)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--version", action="version", version=VERSION)
+    parser.add_argument("--feedback-endpoint", help="Optional exact local collector endpoint; disabled by default")
+    parser.add_argument("--feedback-token-file", help="Private per-study collector token/config file")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("--port must be 0..65535")
     study = None
     try:
-        study = Study(args.dataset, args.ratings)
+        study = Study(args.dataset, args.ratings,args.feedback_endpoint,args.feedback_token_file)
         server = AppServer(("127.0.0.1", args.port), Handler)
         server.study = study
     except (OSError, ValueError, RuntimeError) as err:
