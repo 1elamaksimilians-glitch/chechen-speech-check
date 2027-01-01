@@ -23,7 +23,7 @@ from journal import Journal, JournalChanged
 from feedback_outbox import FeedbackOutbox, load_transport, empty_status, CONSENT_VERSION
 from validation import MAX_MANIFEST, MAX_WAV, MAX_ITEMS, validate_id, validate_span, validate_pcm_file
 
-VERSION = "0.2.3-alpha"
+VERSION = "0.2.4-alpha"
 DEFAULT_PORT = 8765
 MAX_WORKERS = 8
 BUSY_DISCARD_LIMIT = 64 * 1024

@@ -58,6 +58,11 @@ jobs:
           python -B speak_ui.py --help
           python -B mms_asr_adapter.py --help
           python -B text_restoration.py --help
+          python -B paired_manifest_bridge.py --help
+          python -B tester_receipt.py --help
+          python -B speech_gate.py --help
+          python -B make_synthetic_example.py --help
+          python -B make_gate_mechanics_example.py --help
           node --check web/app.js
           node --check web/asr_review.js
       - name: Run standard-library test suite

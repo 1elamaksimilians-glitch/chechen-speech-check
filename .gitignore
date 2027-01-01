@@ -92,3 +92,17 @@
 !/test_pronunciation_overrides.py
 !/boundary_candidates.py
 !/test_boundary_candidates.py
+
+# v0.2.4-alpha portable developer tools (exact paths).
+!/paired_manifest_bridge.py
+!/tester_receipt.py
+!/speech_gate.py
+!/make_synthetic_example.py
+!/make_gate_mechanics_example.py
+!/test_paired_manifest_bridge.py
+!/test_tester_receipt.py
+!/test_speech_gate.py
+!/test_portability_cli.py
+!/PAIRED_MANIFEST_BRIDGE.md
+!/REGRESSION_GATE.md
+!/ENGINE_EXPORT_RECIPES.md

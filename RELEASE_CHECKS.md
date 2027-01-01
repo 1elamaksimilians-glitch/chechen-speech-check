@@ -1,14 +1,22 @@
-# v0.2.3-alpha corrected release candidate: Windows transport regression check
+# v0.2.4-alpha corrected release candidate: Windows transport regression check
 
 The published v0.2.2-alpha main CI passed, but its separate tag CI showed a Windows/Python 3.13 socket-abort error in the collector HTTP 429 test: [tag CI result](https://github.com/1elamaksimilians-glitch/chechen-speech-check/actions/runs/53212999230). Independent Windows/Python 3.13 repetition of the unpatched test reproduced one matching error in 80 runs; the tag is preserved and this failure is not hidden.
 
 The correction flushes the complete rejection response, half-closes the send direction, and discards at most 16 KiB of unread transport input for at most 0.25 seconds. The collector does not parse or ingest rejected input. The rate limiter and normal event checks remain unchanged. Added split-body, multiple early-status, and withheld-body recovery tests.
 
-Patch verification on the corrected 78-file v0.2.3 source: Windows/Python 3.13.15 and Windows/Python 3.11.9 each passed 160 repeated collector checks and the full 209-test suite. These are engineering checks only, not model improvement. Hosted checks for the exact new candidate must pass separately before tagging.
+Patch verification on the corrected 78-file v0.2.3 source: Windows/Python 3.13.15 and Windows/Python 3.11.9 each passed 160 repeated collector checks and the full 209-test suite. These are engineering checks only, not model improvement. The same exact collector and test patch is included in this v0.2.4 candidate; its integrated archive requires its own test matrix. Hosted checks for the exact new candidate must pass separately before tagging.
 
 The following earlier local verification records describe the pre-fix snapshots; their counts are historical, not the current corrected source or a new hosted test.
 
-# v0.2.3-alpha local release candidate checks
+# v0.2.4-alpha local release candidate checks
+
+Separate local derivative of the exact 78-file v0.2.3-alpha candidate. The earlier archive and published tags remain unchanged. Protocol/schema versions and review layout are unchanged; three developer tools reuse the adjacent existing importer, server and analyzer. This source does not include speech-model weights or private corpus and does not certify linguistic quality. Prior checks below refer only to their indicated versions.
+
+**Local pre-package clean-copy checks:** the 90-file source passed 277 tests with one explicitly skipped ordinary Windows file-symlink creation test on each of Python 3.13.15 (278 discovered, 19.862 s) and Python 3.11.9 (278 discovered, 26.707 s). Junction and hard-link rejection tests passed. Twenty CLI help checks, exact version label, two JavaScript syntax checks, 121 local Markdown links and the explicit 90-file allowlist passed; all six inherited fabricated WAVs remained byte-identical. The new synthetic suites include strict adjacent-core refusal (including an unrelated PYTHONPATH decoy), CP1251 Unicode-path/error redaction, private receipt checks, 0/1/2/3 local gate exits and hard-zero protected regression policy. The final archive and exact clean-extraction recheck are recorded separately in the checksum manifest. These figures are engineering results, not native listening evidence. No hosted CI or unpublished remote action is claimed.
+
+Hosted CI and publication for each exact release commit are separate from these local engineering checks.
+
+# Historical v0.2.3-alpha local release candidate checks
 
 This is a new separate local release candidate derived from internal v04. Only user-visible version strings and documentation are changed from the tested internal source; protocol and data-schema versions remain unchanged. The version-specific CLI/UI/source package must be reverified below. Historical v03 and v04 engineering evidence describes those prior exact local snapshots, not a new hosted test or public release. The separately prepared v0.2.2-alpha source and earlier v03 archive remain unchanged. No public tags are created or renamed here. No new model quality or public release is established by this checklist.
 

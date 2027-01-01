@@ -4,11 +4,18 @@ Dates and version numbers refer to the software, not a released speech model.
 
 ## Release numbering policy
 
-Public tags preserve the exact software version and source they identify. The original v0.2.0-alpha tag remains immutable. The v0.2.1-alpha Windows fix precedes the v0.2.2-alpha feedback/retest features and the v0.2.3-alpha contextual-input tools. Publish versions separately, with exact version labels and hosted tests; do not infer a trained model or public user data from a software tag. Earlier internal archives remain unchanged.
+Public tags preserve the exact software version and source they identify. The original v0.2.0-alpha tag remains immutable. The v0.2.1-alpha Windows fix precedes the v0.2.2-alpha feedback/retest features and the v0.2.3-alpha contextual-input tools; v0.2.4-alpha adds developer workflow tools. Publish versions separately, with exact version labels and hosted tests; do not infer a trained model or public user data from a software tag. Earlier internal archives remain unchanged.
 
-## v0.2.3-alpha - contextual pronunciation and spacing candidates
+## v0.2.4-alpha - paired import and private developer checks
 
-- Fix the Windows feedback-collector early-rejection socket race found in the v0.2.2-alpha tag CI: send and flush the complete response, half-close the send side, and discard only bounded pending transport bytes. Rejected requests are not parsed or ingested. Added split-body and withheld-body regression coverage; no model changes.
+- Carry forward the v0.2.3-alpha fix for the Windows feedback-collector early-rejection socket race found in the v0.2.2-alpha tag CI: send and flush the complete response, half-close the send side, and discard only bounded pending transport bytes. Rejected requests are not parsed or ingested. Added split-body and withheld-body regression coverage; no model changes.
+- Prepare a blinded comparison from two ordinary CSV/JSONL render manifests and exact target offsets using the existing importer. Dry-run creates no output; input integrity, literal Unicode, path/deduplication and fresh-output constraints are explicit.
+- Optional local tester receipt contains bounded verification/aggregate counts with explicitly reported timings; no automatic publication consent or raw identifiers.
+- Optional local regression gate uses sealed exact assignments, paired analyzer evidence, explicit thresholds and zero protected regressions. Insufficient/missing/skip is distinct from a fail; no model-wide accuracy, human-authenticity or linguistic guarantee.
+- CLI diagnostics are redacted; portable adjacent-only core and synthetic mechanics examples; no dependency or model download, no UI redesign, network upload or weight change.
+
+## v0.2.3-alpha - contextual pronunciation and spacing features
+
 - Explicit, model-revision-scoped pronunciation input previews preserve the canonical display text; candidates are disabled by default, context and status must be explicit, overlaps are rejected, and output remains private. No automatic production rule or acoustic model training.
 - Optional local MMS-TTS single-WAV exact-preview flags compute the actual model revision, preserve the original display input, require explicit local review scope, check rule/model integrity and refuse no-token-change interventions. Baseline remains the default. No trained weights or public user data.
 - Discover private candidate word joins/splits or shifted boundaries from exact spacing discrepancies between written text and existing ASR hypotheses. Rank observations for native review, not auto-correction; preserve letters and original display.

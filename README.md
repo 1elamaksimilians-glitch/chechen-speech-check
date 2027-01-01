@@ -1,8 +1,12 @@
 # Chechen Speech Check
 
-**Compare two speech recordings and record feedback before you change a model.**
+**Compare two speech recordings. Find which words got better or worse before you release a model.**
 
 Chechen Speech Check is a free, open-source tool. A speech-model update can fix one word while breaking another. Compare two recordings of the same text and find which selected words sound better and which need more work. The tool records the judgments; it does not change either model.
+
+![Illustrative generated tones and fabricated labels—not speech quality evidence](docs/how-it-works.png)
+
+*Illustrative demo: generated tones and fabricated labels, not speech quality evidence.*
 
 **For developers:** import your own audio, let a listener judge the highlighted word without seeing which version produced it, and get a report showing improvements, new errors and unchanged results. Export labeled evidence for future developer-controlled model learning or a private shortlist of recordings to retest. [Test spoken-input variants](ORTHOGRAPHY_PRONUNCIATION.md) while preserving the original written text; a variant still needs native review.
 
@@ -12,7 +16,7 @@ Everything runs locally by default. You may choose to send saved judgments to a 
 
 **Controlled workflow example:** the project owner rated six prepared Russian/English pairs; all 12 individual judgments matched their intended labels (12/12). This verifies the review workflow only, not pronunciation quality, model improvement or independent adoption. See [Research status](RESEARCH_STATUS.md) for early evaluation results and limitations.
 
-Current version: **v0.2.3-alpha**. Experimental alpha, not a hosted collection service.
+Current version: **v0.2.4-alpha**. Experimental alpha, not a hosted collection service.
 
 **Start in three steps**
 
@@ -24,11 +28,13 @@ Just want to hear text? [Optional local Speak page](LOCAL_MODELS.md#hear-a-short
 
 [Optional coding-assistant prompt](INTEGRATION.md) · [Feedback flow and privacy](FEEDBACK.md) · [Development and learning plan](V03_PRODUCT_AND_LEARNING_PLAN.md)
 
+**Already have two lists of rendered WAVs?** [Import paired JSONL/CSV manifests](PAIRED_MANIFEST_BRIDGE.md) with exact target spans instead of renaming files. [Optional local regression gate](REGRESSION_GATE.md) checks a sealed human comparison against a declared zero-protected-regression policy; a separate private tester receipt is optional. [Existing Piper/HF engine export recipes](ENGINE_EXPORT_RECIPES.md) require no additional Speech Check integration package.
+
 [Русский](README_RU.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Research evidence](SOURCE_AUDIT.md) · [Release checks](RELEASE_CHECKS.md)
 
 ## 1. Try it in five minutes
 
-For v0.2.3-alpha, download the version source archive or clone the matching repository tag. Open a terminal in the folder containing `server.py`. You need Python 3.10+ and a modern browser. The core review app needs no dependency installation, API key, GPU, or model download. [Optional model adapters](LOCAL_MODELS.md) need your own pre-provisioned compatible model environment.
+For v0.2.4-alpha, download the version source archive or clone the matching repository tag. Open a terminal in the folder containing `server.py`. You need Python 3.10+ and a modern browser. The core review app needs no dependency installation, API key, GPU, or model download. [Optional model adapters](LOCAL_MODELS.md) need your own pre-provisioned compatible model environment.
 
 **One-command start:** on Windows double-click `START_DEMO.cmd` (Python must already be installed), or open the source folder in a terminal:
 

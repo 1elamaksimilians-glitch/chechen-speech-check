@@ -68,3 +68,9 @@ python analyze.py --dataset ../my-private/new-listening-study/manifest.json --ra
 The optional local MMS adapters and separate ASR human-review form are for pre-provisioned, authorized models and data. A licensed weight file or a listening permission is not automatically a voice-training permission. Software can remember what a human reviewer judged on a particular comparison; correcting a voice model or training new weights is independent work, with new native listening tests and separate operator approval.
 
 Optional future private feedback is described in [FEEDBACK.md](FEEDBACK.md). No collector is required for basic listening. Never publish your private files, journals, config, tokens, model weights, raw notes or audio merely because this application has an MIT license.
+
+## Import existing engine render lists
+
+When two engines already emit file manifests, use the [paired-manifest bridge](PAIRED_MANIFEST_BRIDGE.md) instead of renaming WAVs. Both lists provide literal identical IDs/text, relative audio paths and a separate explicit Unicode target table. The bridge validates the exact ordinary local files in a dry-run, then calls the adjacent existing TSV importer to produce the same review format. Follow [engine export recipes](ENGINE_EXPORT_RECIPES.md) if you already use Piper or Transformers/VITS.
+
+After human review, use an optional private tester receipt for aggregate mechanics/timing or the [local sealed regression gate](REGRESSION_GATE.md). Freeze expected assignments, protected baseline-correct controls, provenance and thresholds before listening; never substitute fabricated mechanics rows for human judgments. Keep raw datasets, receipts, hashes and model information private. No automatic external submission or model update.
