@@ -25,3 +25,8 @@ Keep the original ASR, TTS, text rules, audio, and rollback paths intact. Reuse 
 - **Acoustic TTS research:** requires a separate set of clean, accurately transcribed, aligned, rights-cleared natural speech from a consistent speaker (or an explicitly designed multi-speaker training scheme). Existing correct/incorrect labels guide selection and evaluation; they are not target audio. Gaining permission for local pronunciation research is not permission to publish recordings or derived models.
 
 The standalone tool accepts ordinary local paired WAVs and works without model dependencies. Model research and licensing are separate; see [LICENSE_MODELS.md](LICENSE_MODELS.md). Before making a general quality or community-adoption claim, complete a new independent pilot using the [pilot protocol](PILOT_PROTOCOL.md).
+
+
+## Controlled bilingual workflow check (not a pronunciation benchmark)
+
+The project owner reviewed six prepared Russian/English A/B pairs. All 12 individual judgments matched their intended labels (12/12). This controlled check verifies the review workflow; it does not demonstrate native pronunciation quality, model improvement, training, or independent adoption. Only the aggregate is reported; no recordings, underlying text, individual judgments or identifiers are included.

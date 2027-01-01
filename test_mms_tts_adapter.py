@@ -16,6 +16,7 @@ from mms_tts_adapter import (
     map_weight_norm_keys, speak_baseline,
 )
 from server import compute_study_digest
+from pronunciation_overrides import model_revision_digest
 
 
 class FakeEngine:
@@ -231,6 +232,119 @@ class MMSAdapterTest(unittest.TestCase):
                 speak_baseline(**dict(opts,**change))
         self.assertFalse((self.root/"baseline.wav").exists())
         self.assertFalse((self.model/"baseline.wav").exists())
+
+
+    def write_override(self, *, status="approved_for_exact_preview", revision=None,
+                       replacement="wordx", scope=None):
+        path = self.root / "rules.json"
+        doc = {"schema_version":1,"rules":[{
+            "id":"rule-1","status":status,"target":"word","replacement":replacement,
+            "scope":scope or {"exact_text":"fixture word","target_start":8,"target_end":12},
+            "provenance":{"id":"synthetic-review","study":"f"*64,
+                          "model_revision":revision or model_revision_digest(model_snapshot(self.model)[1])},
+        }]}
+        path.write_text(json.dumps(doc),encoding="utf-8")
+        return path
+
+    def speak_preview(self, text="fixture word", rules=None, enabled=True,
+                      filename="preview.wav", **change):
+        dest = self.root / filename
+        args = {"model_dir":self.model,"text":text,"output":dest,"seed":99,
+                "authorized":True,"engine_factory":self.engine_factory,
+                "overrides":rules,"enable_approved_exact_preview":enabled}
+        result = speak_baseline(**dict(args,**change))
+        data=json.loads(dest.with_name(dest.name+".provenance.private.json").read_bytes())
+        return result,data
+
+    def test_exact_preview_opt_in_and_verified_snapshot(self):
+        path=self.write_override()
+        original=path.read_bytes()
+        for rules,enabled in ((path,False),(None,True),(path,1)):
+            with self.assertRaisesRegex(AdapterError,"both"):
+                self.speak_preview(rules=rules,enabled=enabled)
+            self.assertFalse((self.root/"preview.wav").exists())
+        _,p=self.speak_preview(rules=path)
+        self.assertEqual(p["kind"],"mms-tts-che-exact-preview-wave")
+        self.assertEqual(p["model_revision"],model_revision_digest(model_snapshot(self.model)[1]))
+        self.assertEqual(p["override_audit"]["status"],"applied")
+        self.assertEqual(p["override_audit"]["applied"][0]["rule_id"],"rule-1")
+        self.assertEqual(p["display_sha256"],hashlib.sha256(b"fixture word").hexdigest())
+        self.assertEqual(p["input_sha256"],hashlib.sha256(b"fixture wordx").hexdigest())
+        self.assertEqual(self.engine.calls,[(self.engine.encode("fixture wordx"),99)])
+        self.assertTrue(p["display_text_unchanged"])
+        self.assertFalse(p["trained_weights"])
+        self.assertFalse(p["verified_pronunciation"])
+        self.assertNotIn("text",p)
+        self.assertEqual(path.read_bytes(),original)
+
+    def test_exact_preview_wrong_model_candidate_disabled_and_other_context(self):
+        scenarios = [
+            ({"revision":"e"*64}, "fixture word"),
+            ({"status":"candidate"}, "fixture word"),
+            ({"status":"disabled"}, "fixture word"),
+            ({}, "different word"),
+        ]
+        for i,(kw,text) in enumerate(scenarios):
+            path=self.write_override(**kw)
+            _,p=self.speak_preview(text=text,rules=path,filename=f"no-match-{i}.wav")
+            self.assertEqual(p["kind"],"mms-tts-che-baseline-wave")
+            self.assertEqual(p["override_audit"]["status"],"no_match")
+            self.assertEqual(p["input_sha256"],p["display_sha256"])
+            self.assertEqual(self.engine.calls,[(self.engine.encode(text),99)])
+
+    def test_selected_model_changes_even_without_weight_change(self):
+        path=self.write_override()
+        (self.model/"tokenizer_config.json").write_text('{"changed":true}',encoding="utf-8")
+        _,p=self.speak_preview(rules=path)
+        self.assertEqual(p["override_audit"]["status"],"no_match")
+        self.assertEqual(p["input_sha256"],p["display_sha256"])
+
+    def test_preview_dotdot_sibling_and_model_subpath(self):
+        path=self.write_override()
+        _,p=self.speak_preview(rules=self.model/".."/path.name)
+        self.assertEqual(p["override_audit"]["status"],"applied")
+        inside=self.model/"private-rules.json"
+        inside.write_bytes(path.read_bytes())
+        with self.assertRaisesRegex(AdapterError,"outside"):
+            self.speak_preview(rules=self.model/".."/self.model.name/inside.name,
+                               filename="inside-refuse.wav")
+        self.assertFalse((self.root/"inside-refuse.wav").exists())
+        link=self.root/"redirect.json"
+        try:
+            link.symlink_to(inside)
+        except OSError:
+            # Some Windows CI accounts cannot create symlinks.
+            return
+        with self.assertRaisesRegex(AdapterError,"redirected"):
+            self.speak_preview(rules=link,filename="link-refuse.wav")
+        self.assertFalse((self.root/"link-refuse.wav").exists())
+
+    def test_preview_identical_tokens_and_changed_rules_fail_closed(self):
+        path=self.write_override(replacement="WORD")
+        with self.assertRaisesRegex(AdapterError,"identical MMS token IDs"):
+            self.speak_preview(rules=path)
+        self.assertFalse((self.root/"preview.wav").exists())
+        self.assertEqual(self.engine.calls,[])
+        path=self.write_override()
+        class ChangingRules(FakeEngine):
+            def render(self,ids,seed):
+                path.write_bytes(b"CHANGED-FAKE-RULES")
+                return super().render(ids,seed)
+        with self.assertRaisesRegex(AdapterError,"Override file changed"):
+            self.speak_preview(rules=path,engine_factory=ChangingRules)
+        self.assertFalse((self.root/"preview.wav").exists())
+        self.assertFalse((self.root/"preview.wav.provenance.private.json").exists())
+
+    def test_preview_never_passes_conflicting_rules_to_engine(self):
+        path=self.write_override()
+        doc=json.loads(path.read_bytes())
+        other=dict(doc["rules"][0]);other.update(id="rule-2",replacement="wordy")
+        doc["rules"].append(other)
+        path.write_text(json.dumps(doc),encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"overlapping"):
+            self.speak_preview(rules=path)
+        self.assertIsNone(self.engine)
+        self.assertFalse((self.root/"preview.wav").exists())
 
 
 if __name__ == "__main__":

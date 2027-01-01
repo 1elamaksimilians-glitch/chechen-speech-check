@@ -42,7 +42,7 @@ The ordinary journal, sender outbox SQLite state (adjacent to the ratings journa
 
 The ordinary local-only startup remains in the [README](README.md). For optional feedback, use only the included dummy synthetic tone dataset to try two loopback processes. Keep the collector's generated per-study token, private config, database, sender journal, sender outbox and any reports outside the repository. Never share them in an issue, commit, message or public archive. The token for this synthetic loopback test is a temporary local secret, not a third-party API key.
 
-Run these commands from the v0.2.2-alpha source folder with Python 3.10+ (`python3` on many Linux/macOS systems, or `py -3` on Windows if needed). Use a new private sibling folder and choose different unused ports if the examples are busy. Nothing uses a real speech corpus.
+Run these commands from the v0.2.3-alpha source folder with Python 3.10+ (`python3` on many Linux/macOS systems, or `py -3` on Windows if needed). Use a new private sibling folder and choose different unused ports if the examples are busy. Nothing uses a real speech corpus.
 
 **Terminal 1 - collector.** Create a fresh private destination and a config for the bundled dummy study. The config has a randomly generated, throwaway local secret and local file location; keep it private. The initializer prints the study digest, not the token. Do not overwrite an existing study config.
 

@@ -63,7 +63,7 @@
 !/web/asr_review.html
 !/web/asr_review.js
 
-# v0.3 feedback and learning prototype
+# Local feedback and learning prototype introduced in internal v03
 !/FEEDBACK.md
 !/feedback_outbox.py
 !/test_feedback_outbox.py
@@ -87,3 +87,8 @@
 !/test_speak_ui.py
 !/text_restoration.py
 !/test_text_restoration.py
+!/ORTHOGRAPHY_PRONUNCIATION.md
+!/pronunciation_overrides.py
+!/test_pronunciation_overrides.py
+!/boundary_candidates.py
+!/test_boundary_candidates.py

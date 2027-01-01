@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import sqlite3
 import time
 
@@ -26,6 +27,9 @@ from contribution import item_key
 SCHEMA_VERSION = 1
 CONSENT_VERSION = 1
 MAX_EVENT_BYTES = 2048
+# Transport-only discard for early HTTP rejection, independent of event parsing.
+REJECT_DRAIN_BYTES = 16 * 1024
+REJECT_DRAIN_SECONDS = 0.25
 MAX_CONFIG_BYTES = 65536
 MAX_REVISION = 2 ** 31 - 1
 APPLICATION_ID = 0x43534346  # CSCF
@@ -452,8 +456,37 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(payload)
 
+    def _reject_unread(self, status, value, retry_after=None):
+        """Send the rejection before closing a socket with an unread request.
+
+        Winsock can reset such a connection before a client receives the
+        HTTP status. Send and half-close the complete response, then discard
+        only a bounded amount of pending input. Bytes already prefetched by
+        rfile are out of the kernel receive queue; never parse or ingest any
+        rejected body. Both a deadline and a byte cap bound the single worker.
+        """
+        self._reply(status, value, retry_after)
+        self.wfile.flush()
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            deadline = time.monotonic() + REJECT_DRAIN_SECONDS
+            remaining = REJECT_DRAIN_BYTES
+            while remaining:
+                timeout = deadline - time.monotonic()
+                if timeout <= 0:
+                    break
+                self.connection.settimeout(timeout)
+                chunk = self.connection.recv(min(4096, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            # The response is already sent. An uncooperative or disconnected
+            # peer is not allowed to delay the collector beyond the limits.
+            pass
+
     def do_GET(self):
-        self._reply(405, {"status": "method_not_allowed"})
+        self._reject_unread(405, {"status": "method_not_allowed"})
 
     do_HEAD = do_GET
     do_OPTIONS = do_GET
@@ -461,31 +494,31 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         delay = self.server.rate.delay()
         if delay:
-            return self._reply(429, {"status": "rate_limited"}, delay)
+            return self._reject_unread(429, {"status": "rate_limited"}, delay)
         # Exact IPv4 loopback host avoids DNS-rebinding-style browser origins.
         if (self.path != "/v1/events" or self.headers.get_all("Host") !=
                 [f"127.0.0.1:{self.server.server_port}"] or self.headers.get("Origin") is not None):
-            return self._reply(404, {"status": "not_found"})
+            return self._reject_unread(404, {"status": "not_found"})
         auth = self.headers.get_all("Authorization")
         if not auth or len(auth) != 1 or not re.fullmatch(r"Bearer [0-9a-f]{64}", auth[0]):
-            return self._reply(401, {"status": "unauthorized"})
+            return self._reject_unread(401, {"status": "unauthorized"})
         if self.headers.get("Transfer-Encoding") is not None:
-            return self._reply(400, {"status": "invalid_request"})
+            return self._reject_unread(400, {"status": "invalid_request"})
         lengths = self.headers.get_all("Content-Length")
         if not lengths or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,10}", lengths[0]):
-            return self._reply(400, {"status": "invalid_request"})
+            return self._reject_unread(400, {"status": "invalid_request"})
         length = int(lengths[0])
         if length > MAX_EVENT_BYTES:
-            return self._reply(413, {"status": "too_large"})
+            return self._reject_unread(413, {"status": "too_large"})
         if self.headers.get_all("Content-Type") not in (["application/json"], ["application/json; charset=utf-8"]):
-            return self._reply(415, {"status": "unsupported_media_type"})
+            return self._reject_unread(415, {"status": "unsupported_media_type"})
         try:
             raw = self.rfile.read(length)
             if len(raw) != length:
-                return self._reply(400, {"status": "invalid_request"})
+                return self._reject_unread(400, {"status": "invalid_request"})
             event = validate_event(_json(raw))
         except (ValueError, TimeoutError, OSError):
-            return self._reply(400, {"status": "invalid_event"})
+            return self._reject_unread(400, {"status": "invalid_event"})
         study = self.server.studies.get(event["study"])
         if study is None or not hmac.compare_digest(auth[0][len("Bearer "):], study.token):
             return self._reply(401, {"status": "unauthorized"})

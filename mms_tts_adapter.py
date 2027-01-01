@@ -27,6 +27,9 @@ from prepare_dataset import (
     target_offsets, validate_wav,
 )
 from validation import MAX_MANIFEST
+from pronunciation_overrides import (
+    MAX_RULE_FILE, apply_overrides, load_rules, model_revision_digest,
+)
 
 SOURCE_FIELDS = ["id", "text", "target_start", "target_end", "input_b"]
 REQUIRED_MODEL = (
@@ -384,18 +387,41 @@ def prepare_mms_pairs(model_dir, items, output, seed=123, *, authorized=False, e
         raise
 
 
-def speak_baseline(model_dir, text, output, seed=123, *, authorized=False, engine_factory=None):
-    """Synthesize one short baseline utterance to a fresh private WAV.
+def speak_baseline(model_dir, text, output, seed=123, *, authorized=False, engine_factory=None,
+                   overrides=None, enable_approved_exact_preview=False):
+    """Generate baseline (default), or an explicitly enabled exact-input preview.
 
-    No learned correction, pitch alteration, dialogue/voice conversion, or
-    automatic publication. A private provenance sibling pins the local model.
+    This is still the immutable local MMS model, not trained weights. Rules
+    must be explicitly approved for local exact preview, match the literal
+    scope and pin the actual model snapshot. No inferred approval, silent
+    source rewrite, actor/timbre conversion or automatic publication.
     """
     if authorized is not True:
         raise AdapterError("Explicit noncommercial model-use and text-rights declaration required.")
     if type(seed) is not int or not 0 <= seed <= 2**32-1:
         raise AdapterError("Seed must be an unsigned 32-bit integer.")
     _check_text(text)
+    if type(enable_approved_exact_preview) is not bool or bool(overrides is not None) != enable_approved_exact_preview:
+        raise AdapterError("Use both a private override file and explicit exact-preview enable, or neither.")
     folder, model_files = model_snapshot(model_dir)
+    model_revision = model_revision_digest(model_files)
+    synthesis_text = text
+    override_audit = None
+    rules_path = rules_snapshot = None
+    if enable_approved_exact_preview:
+        raw_rules_path = Path(overrides).expanduser().absolute()
+        rules_path = Path(os.path.abspath(os.fspath(raw_rules_path)))
+        if raw_rules_path.resolve(strict=True) != rules_path:
+            raise AdapterError("Use an ordinary private rule file, not a redirected path.")
+        if rules_path.is_relative_to(Path(__file__).resolve().parent) or rules_path.is_relative_to(folder):
+            raise AdapterError("Keep private override files outside the source and model directories.")
+        rules_snapshot = _regular_hash(rules_path, MAX_RULE_FILE)
+        preview = apply_overrides(text, load_rules(rules_path), model_revision=model_revision, enabled=True)
+        if _regular_hash(rules_path, MAX_RULE_FILE) != rules_snapshot:
+            raise AdapterError("Override file changed during reading.")
+        synthesis_text = preview["synthesis_text"]
+        override_audit = preview["audit"]
+        _check_text(synthesis_text)
     raw = Path(output).expanduser()
     if raw.exists() or raw.is_symlink() or raw.suffix.lower() != ".wav":
         raise AdapterError("Choose a new private .wav filename; no overwrite.")
@@ -409,22 +435,31 @@ def speak_baseline(model_dir, text, output, seed=123, *, authorized=False, engin
             dest.exists() or dest.is_symlink() or provenance.exists() or provenance.is_symlink()):
         raise AdapterError("Choose a fresh WAV and provenance destination outside model and source directories.")
     engine = (engine_factory or LocalMMSEngine)(folder)
-    ids = _token_ids(engine, text)
+    ids = _token_ids(engine, synthesis_text)
+    applied = override_audit is not None and override_audit["status"] == "applied"
+    if applied and ids == _token_ids(engine, text):
+        raise AdapterError("Override maps to identical MMS token IDs; no acoustic intervention to preview.")
     created = []
     try:
         info = _write_wave(engine.render(ids, seed), engine.sampling_rate, dest, created)
         if model_snapshot(folder)[1] != model_files:
             raise AdapterError("Model changed; output not accepted.")
+        if rules_path is not None and _regular_hash(rules_path, MAX_RULE_FILE) != rules_snapshot:
+            raise AdapterError("Override file changed; output not accepted.")
         _write_json(provenance, {
-            "schema_version":1,"private":True,"kind":"mms-tts-che-baseline-wave",
+            "schema_version":1,"private":True,"kind":"mms-tts-che-exact-preview-wave" if applied else "mms-tts-che-baseline-wave",
             "model_claimed_by_operator":"facebook/mms-tts-che",
             "model_card":"https://huggingface.co/facebook/mms-tts-che","model_license":"CC-BY-NC-4.0",
             "operator_noncommercial_and_text_rights_declared":True,
-            "model_files":model_files,"runtime":engine.versions,"seed":seed,
-            "input_sha256":hashlib.sha256(text.encode("utf-8")).hexdigest(),
-            "input_codepoints":len(text),"token_count":len(ids),"audio":info,
+            "model_files":model_files,"model_revision":model_revision,"runtime":engine.versions,"seed":seed,
+            "input_sha256":hashlib.sha256(synthesis_text.encode("utf-8")).hexdigest(),
+            "input_codepoints":len(synthesis_text),"token_count":len(ids),"audio":info,
+            "display_sha256":hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "display_text_unchanged":True,
+            "override_audit":override_audit,"override_file_snapshot":rules_snapshot,
             "verified_pronunciation":False,"trained_weights":False,
-            "note":"Original local baseline synthesis; not a new improved model.",
+            "note":("Explicitly enabled exact-input preview only; not a new improved model."
+                    if applied else "Original local baseline synthesis; not a new improved model."),
         }, created)
         return dest
     except BaseException:
@@ -458,6 +493,9 @@ def main(argv=None):
     txt.add_argument("--text", help="Short text up to 500 characters; command history may retain it")
     txt.add_argument("--text-file", help="Private short UTF-8 text file (prefer for private text)")
     speak.add_argument("--out", required=True, help="Fresh private .wav outside source and model directories")
+    speak.add_argument("--overrides", help="Private approved exact-preview rules JSON, outside source and model directories")
+    speak.add_argument("--enable-approved-exact-preview", action="store_true",
+                       help="Explicitly enable only approved literal-scope rules matching the actual model revision; requires --overrides")
     argv = list(sys.argv[1:] if argv is None else argv)
     # Accept earlier direct prepare flags too; no change to safety checks.
     if argv and argv[0].startswith("--") and argv[0] != "--help":
@@ -467,7 +505,9 @@ def main(argv=None):
         if args.command == "speak":
             text = args.text if args.text is not None else _text_from_file(args.text_file)
             p = speak_baseline(args.model_dir, text, args.out, args.seed,
-                               authorized=args.confirm_noncommercial_text_rights)
+                               authorized=args.confirm_noncommercial_text_rights,
+                               overrides=args.overrides,
+                               enable_approved_exact_preview=args.enable_approved_exact_preview)
         else:
             p = prepare_mms_pairs(args.model_dir, args.items, args.output, args.seed,
                                   authorized=args.confirm_noncommercial_text_rights)
@@ -477,7 +517,15 @@ def main(argv=None):
         # Keep private input/model text and paths out of failure logs.
         parser.exit(2, f"Local MMS operation failed ({type(err).__name__}); check model, input, runtime and destination.\n")
     if args.command == "speak":
-        print(f"Prepared private baseline WAV: {p}\nThis is the original local MMS model, not an approved pronunciation correction. Keep provenance private.")
+        if args.enable_approved_exact_preview:
+            provenance = json.loads(p.with_name(p.name + ".provenance.private.json").read_bytes())
+            status = provenance["override_audit"]["status"]
+            if status == "applied":
+                print(f"Prepared private exact-preview WAV: {p}\nExplicit approved local input override applied; model weights unchanged. Listen and verify; keep provenance private.")
+            else:
+                print(f"Prepared private baseline WAV: {p}\nNo eligible matching approved override; original input used. Keep provenance private.")
+        else:
+            print(f"Prepared private baseline WAV: {p}\nThis is the original local MMS model, not an approved pronunciation correction. Keep provenance private.")
     else:
         print(f"Prepared private A/B study: {p}\nNo pronunciation approval, weight update or publication. Keep the provenance file private.")
     return 0

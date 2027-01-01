@@ -1,16 +1,18 @@
 # Chechen Speech Check
 
-**Stop guessing whether your speech model got better. Find pronunciation regressions before you ship.**
+**Compare two speech recordings and record feedback before you change a model.**
 
-Making a Chechen audiobook or children's story? A new setting can fix one word while breaking another.
+Chechen Speech Check is a free, open-source tool. A speech-model update can fix one word while breaking another. Compare two recordings of the same text and find which selected words sound better and which need more work. The tool records the judgments; it does not change either model.
 
-**For a developer:** use your own recordings or model locally. Compare two versions, get a report of what improved or got worse, rank exact recorded candidates for retesting, and export a private shortlist for manual review. Free, and no obligation to share.
+**For developers:** import your own audio, let a listener judge the highlighted word without seeing which version produced it, and get a report showing improvements, new errors and unchanged results. Export labeled evidence for future developer-controlled model learning or a private shortlist of recordings to retest. [Test spoken-input variants](ORTHOGRAPHY_PRONUNCIATION.md) while preserving the original written text; a variant still needs native review.
 
-**For a reviewer:** listen to one short recording, tap Correct, Incorrect or Skip. The next recording appears automatically. After the second answer the pair is saved. No model or account needed.
+**For reviewers:** listen, then tap Correct, Incorrect or Skip. The next recording appears automatically. After the second answer the pair is saved. No model or account needed to review.
 
-**Real check:** one native speaker reviewed eight familiar examples. The candidate fixed one mistake, broke five previously correct examples, and left two wrong. Original 5/8; candidate 1/8. This is not model-wide accuracy.
+Everything runs locally by default. You may choose to send saved judgments to a configured local collector, without audio, text or notes. This experimental alpha evaluates speech; it does not automatically train or correct models.
 
-Optional consent can send future saved judgments to a configured local collector, without audio, text or notes. No automatic model training or correction. **v0.2.2-alpha is experimental, local-first software, not a public collection service.**
+**Controlled workflow example:** the project owner rated six prepared Russian/English pairs; all 12 individual judgments matched their intended labels (12/12). This verifies the review workflow only, not pronunciation quality, model improvement or independent adoption. See [Research status](RESEARCH_STATUS.md) for early evaluation results and limitations.
+
+Current version: **v0.2.3-alpha**. Experimental alpha, not a hosted collection service.
 
 **Start in three steps**
 
@@ -26,7 +28,7 @@ Just want to hear text? [Optional local Speak page](LOCAL_MODELS.md#hear-a-short
 
 ## 1. Try it in five minutes
 
-For v0.2.2-alpha, download the version source archive or clone the matching repository tag. Open a terminal in the folder containing `server.py`. You need Python 3.10+ and a modern browser. The core review app needs no dependency installation, API key, GPU, or model download. [Optional model adapters](LOCAL_MODELS.md) need your own pre-provisioned compatible model environment.
+For v0.2.3-alpha, download the version source archive or clone the matching repository tag. Open a terminal in the folder containing `server.py`. You need Python 3.10+ and a modern browser. The core review app needs no dependency installation, API key, GPU, or model download. [Optional model adapters](LOCAL_MODELS.md) need your own pre-provisioned compatible model environment.
 
 **One-command start:** on Windows double-click `START_DEMO.cmd` (Python must already be installed), or open the source folder in a terminal:
 
@@ -166,6 +168,8 @@ python3 pronunciation.py --text "к1ант, хьо" --plan-commas
 
 It keeps the original text, proposes conservative Unicode/palochka normalization separately, flags ambiguous forms, and lists punctuation boundary candidates. Numeric content and URLs are protected. A user-supplied local `--rules rules.json` can propose an explicitly context-scoped replacement; matches are exact and conflicts are not silently resolved. With `--target-start` and `--target-end` the proposed spans are bound to your original text. This is diagnostic candidate generation only: no synthesis, automatic language correction, inference of stress, audio timing or model updates. Every proposed pronunciation or comma strategy still requires a matched listening comparison. See the [format contract](FORMATS.md) and [model plan](MODEL_DEVELOPMENT_PLAN.md).
 
+The new [word-boundary discrepancy tool](ORTHOGRAPHY_PRONUNCIATION.md#find-possible-word-boundary-discrepancies-in-existing-asr-suggestions) compares already available ASR hypotheses with authorized written text, suggesting spacing-only test inputs without rewriting the transcript or declaring an approved pronunciation.
+
 ### Optional book-based punctuation suggestions
 
 The separate text-only `text_restoration.py` baseline can suggest punctuation in an unpunctuated transcript using recurring contexts from your own rights-cleared book texts. It preserves all words, their case and existing punctuation; it never replaces words or judges grammar. The default gate requires at least three examples, at least two distinct source groups and a score of at least 0.85. It can abstain completely, which is not an improvement. Audio/ASR recognition itself is unchanged.
@@ -217,7 +221,7 @@ This command accepts no A/B pronunciation labels as training examples, reads no 
 
 ## Why this exists
 
-A historical private Chechen-language pilot contained 547 binary decisions across 65 words from one reviewer; skipped entries were kept separate. These were not paired A/B judgments. A separate small matched internal listening test with familiar contexts rated A correct on 5/8 cases and B on 1/8: 1 improvement, 5 regressions, 0 both-correct, 2 both-wrong. That negative result matters: a proposed change made the selected cases worse overall. It does not estimate overall pronunciation accuracy, independent adoption or new-phrase generalization.
+Earlier private listening and recognition experiments are documented in [Research status](RESEARCH_STATUS.md), including gains, regressions, limitations and the next validation steps. The alpha is an evaluation tool, not evidence that a new model is generally more accurate or widely adopted. See [source audit](SOURCE_AUDIT.md) and [pilot protocol](PILOT_PROTOCOL.md).
 
 See the [source audit](SOURCE_AUDIT.md), [prior research status](RESEARCH_STATUS.md), [future evaluation protocol](PILOT_PROTOCOL.md), and [ecosystem notes](ECOSYSTEM.md). No private recordings, raw pilot data or model weights are distributed.
 

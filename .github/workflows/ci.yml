@@ -48,6 +48,8 @@ jobs:
           python -B prepare_dataset.py --help
           python -B contribution.py --help
           python -B pronunciation.py --help
+          python -B pronunciation_overrides.py --help
+          python -B boundary_candidates.py --help
           python -B asr_review.py --help
           python -B feedback_collector.py --help
           python -B adaptive.py --help

@@ -1,6 +1,42 @@
-# v0.2.2-alpha local release-candidate gates
+# v0.2.3-alpha corrected release candidate: Windows transport regression check
 
-Local development preparation and historical results. The new feedback/learning candidate (v0.2.2-alpha) is separate from the earlier public alpha. The same feature set was tested under the internal development label v0.3.0-alpha; the archived source is preserved, and public numbering continues incrementally. Local verification does not itself establish hosted CI or authorize collector hosting, external data transfer, or model training.
+The published v0.2.2-alpha main CI passed, but its separate tag CI showed a Windows/Python 3.13 socket-abort error in the collector HTTP 429 test: [tag CI result](https://github.com/1elamaksimilians-glitch/chechen-speech-check/actions/runs/53212999230). Independent Windows/Python 3.13 repetition of the unpatched test reproduced one matching error in 80 runs; the tag is preserved and this failure is not hidden.
+
+The correction flushes the complete rejection response, half-closes the send direction, and discards at most 16 KiB of unread transport input for at most 0.25 seconds. The collector does not parse or ingest rejected input. The rate limiter and normal event checks remain unchanged. Added split-body, multiple early-status, and withheld-body recovery tests.
+
+Patch verification on the corrected 78-file v0.2.3 source: Windows/Python 3.13.15 and Windows/Python 3.11.9 each passed 160 repeated collector checks and the full 209-test suite. These are engineering checks only, not model improvement. Hosted checks for the exact new candidate must pass separately before tagging.
+
+The following earlier local verification records describe the pre-fix snapshots; their counts are historical, not the current corrected source or a new hosted test.
+
+# v0.2.3-alpha local release candidate checks
+
+This is a new separate local release candidate derived from internal v04. Only user-visible version strings and documentation are changed from the tested internal source; protocol and data-schema versions remain unchanged. The version-specific CLI/UI/source package must be reverified below. Historical v03 and v04 engineering evidence describes those prior exact local snapshots, not a new hosted test or public release. The separately prepared v0.2.2-alpha source and earlier v03 archive remain unchanged. No public tags are created or renamed here. No new model quality or public release is established by this checklist.
+
+Interim independent local evidence **before integrated adapter validation**: the exact 78-file candidate passed 200/200 standard-library tests on Windows/Python 3.13.15 in 11.610 s, including 18 new scoped-preview and 13 new boundary-candidate tests. All 16 CLI helps, inherited review-app version, both JavaScript syntax checks, 102 local Markdown links and four YAML files passed. Regenerated six synthetic non-speech WAVs and manifest matched the earlier source; bounded credential/personal-path and explicitly private-phrase scan found no matches. The prior v03 source/archive checksums remain unchanged. The documented override CLI and boundary CLI were independently reproduced with dummy strings: disabled/candidate inputs unchanged, explicit exact scoped output separate, wrong digest/context abstained, overlapping rules refused, audit omitted literal texts, and spacing-only candidate output remained unapproved. No private speech or private experimental rule was used. This is a standalone software check, not actual TTS integration or pronunciation quality evidence.
+
+**Integrated local evidence:** final independent exact 78-file clean-copy suite passed 206/206 automated tests in 12.421 s on Windows/Python 3.13.15. The new adapter and scoped-override suites passed 37 tests together (19 adapter, 18 override); the spacing-candidate suite passed 13. These overlap with the full suite, not additional unique tests. All 16 CLI helps, the new `speak` flags, inherited review build identifier, both JavaScript syntax checks, 104 internal Markdown links and four YAML files passed. Demo WAV/manifest regeneration matched the prior synthetic fixtures. A bounded privacy scan of text and Python string constants found no private example, personal path or credential match; the prior v03 source and ZIP hashes remained unchanged.
+
+Independent synthetic adapter integration checked a valid fabricated local model snapshot and fake engine: both enable flags, relative sibling rule-file path, matching actual digest, separate exact-preview WAV/provenance, unchanged display hash and different synthesis input hash, no literal text in provenance, wrong model digest returning original baseline, and single-flag rejection with no file produced. The first additional smoke deliberately used an invalid fabricated vocabulary and was correctly refused; a valid dummy tokenizer fixture passed. The separate boundary CLI was independently reproduced and rejected overwrite. These are engineering checks only.
+
+Separate actual local MMS CPU mechanical smoke, using an independently fabricated temporary experimental rule, verified strict checkpoint loading, valid PCM preview audio, and unchanged model and rule snapshots. The rule was not installed or treated as a native judgment; temporary output was cleaned. Real pronunciation remains unverified. Any private human trial material or results are outside this source; no new candidate is represented as approved or learned. No source corpus, user recording, weights or private rule is bundled.
+
+- [x] Verify explicit contextual pronunciation engine-input preview against a matched model revision, with canonical text/target display unchanged.
+- [x] Verify disabled-by-default behavior, candidate-only preview, exact scope and Unicode code-point offsets, literal adjacent context, conflicts and ambiguity refusal, and provenance binding.
+- [x] Verify paired synthesis and human-review evidence remain private, with no silent rule approval, no global misspelling, no automatic production changes or weight updates.
+- [x] Verify actual integrated optional MMS CLI preview: both enable flags, actual model fingerprint, original unchanged, separate private audit, no-match baseline, changed-rule and identical-token refusal, canonical sibling paths and no source/model path escapes.
+- [x] Keep ASR word-spacing/punctuation hypotheses distinct from TTS frontend overrides and from actual book-only aligned training admission.
+- [x] Final exact allowlist/UTF-8/links/secret scan, all clean-copy tests, and actual local synthesis smoke evidence. No real private text, audio, ratings, personal IDs, user-originated experimental rule or unapproved statistics in the source.
+- [ ] Future linguistic evidence: separate held-out contexts and additional native review, appropriate permission and explicit approval. Not established by an engineering test or one private trial.
+
+**Version-specific v0.2.3-alpha clean-copy recheck:** 206/206 automated tests passed on Windows/Python 3.13.15 in 12.226 s from exactly 78 allowlisted files. Relative to the tested internal v04 source, 67 files are byte-for-byte identical and only 11 version/documentation paths differ; the server and HTML executable/display changes are the version label alone. The server and launcher CLI both returned 0.2.3-alpha, and a real local no-browser launcher served an HTTP page with the same version label and accepted one dummy synthetic rating without feedback consent or a sidecar. All 16 CLI helps, new local MMS preview flags, both JavaScript syntax checks, 104 internal Markdown links, four YAML files, deterministic WAV/manifest regeneration, strict UTF-8 and bounded private-phrase/credential/identifier scan passed. Prior local v03 and v0.2.2 archives and the internal v04 source remain unchanged. The separate archive manifest records byte-level packaging and clean-extraction verification. No hosted v0.2.3 CI or linguistic outcome is claimed.
+
+- [x] Verify the exact version-specific v0.2.3-alpha local source copy; package verification is recorded separately in the checksum manifest.
+- [ ] Separate book-oriented native A/B listening and independent new held-out contexts remain pending; no current research result or approved pronunciation rule is claimed.
+- [ ] Obtain explicit publication/privacy authorization and run hosted verification. No public deployment or tag is claimed.
+
+# Historical internal v03 / 0.3.0-alpha local development gates
+
+Local development preparation and historical results. The new 0.3 feedback/learning prototype is separate from the earlier public alpha. Local verification does not itself establish hosted CI or authorize collector hosting, external data transfer, or model training.
 
 ## What was established in the previous local candidate
 
@@ -37,7 +73,7 @@ The patch was merged after hosted checks passed on [branch push](https://github.
 
 No production deployment, external adoption, model training or verified improvement in general pronunciation is claimed.
 
-## v0.2.2-alpha local candidate verification (original internal prototype)
+## Historical internal v03 local candidate verification
 
 The new functionality is verified separately; results from the earlier versions do not prove consent, delivery, collector or ranking behavior.
 
@@ -56,9 +92,7 @@ Separate real-browser synthetic testing covered one-take-at-a-time review and au
 
 Model-specific evidence: the optional TTS adapter passed 13 dependency-free tests and actual strict local CPU preparation of distinct matched PCM WAVs, plus actual single baseline synthesis. The separate Speak page passed 8 synthetic tests and real browser control/playback checks; an actual local HTTP synthesis returned valid mono 16 kHz PCM16 audio with the unmodified model. No claim is made about pronunciation quality or trained weights. The optional ASR adapter passed 11 tests using synthetic PCM/fake recognizers; no actual ASR inference compatibility is established by those tests. The private training curation queue passed its 10 tests, with zero admitted training items. The book text punctuation baseline passed 11 tests using synthetic fixtures, including whole-source separation, lexical preservation and abstention; no real corpus or measurable language-quality improvement is claimed.
 
-**Incrementally numbered candidate recheck:** The separate v0.2.2-alpha source candidate was prepared from the preserved 73-file internal source archive. Exactly ten files changed (version labels and consistent release documentation only), and the other 63 files, including all six synthetic WAVs, remain byte-identical. Both server and quickstart report 0.2.2-alpha. The full Windows/Python 3.13.15 test suite passed 169/169 (12.430 s), both JavaScript syntax checks passed, and the exact allowlist/UTF-8/common credential and private-path scan found no unexpected files or matches. These are local results; no new public tag, hosted CI run or deployment is claimed.
-
-All new verification is local. Hosted v0.2.2-alpha CI, external usage, public remote feedback deployment, independent native-speaker holdout evaluation, and training a new model remain separate future gates.
+All new verification is local. Hosted verification of a future version-specific release, external usage, public remote feedback deployment, independent native-speaker holdout evaluation, and training a new model remain separate future gates.
 
 - [x] Exact allowlist review: only intended source/docs/tests and original dummy non-speech fixtures. No collector secrets/config, SQLite outbox/journal, true text/audio, model weights, private proof snapshots, private identifiers or generated reports.
 - [x] One-command synthetic launch: private default journal, free loopback bind, browser/--no-browser behavior, resume identity guidance, no installation or sharing by default.

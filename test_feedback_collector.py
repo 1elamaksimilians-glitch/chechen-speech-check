@@ -7,6 +7,7 @@ import http.client
 import json
 from pathlib import Path
 import queue
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -326,6 +327,76 @@ class CollectorTests(unittest.TestCase):
         port = self.start_http(rate=1)
         self.assertEqual(self.post(port, self.rating())[0], 200)
         self.assertEqual(self.post(port, self.rating())[0], 429)
+
+    def split_rejected_post(self, port, status, request_headers, body):
+        headers = ["POST /v1/events HTTP/1.1", f"Host: 127.0.0.1:{port}",
+                   *request_headers, "Connection: close", "", ""]
+        with socket.create_connection(("127.0.0.1", port), timeout=2) as conn:
+            conn.sendall("\r\n".join(headers).encode("ascii") + body[:1])
+            with closing(http.client.HTTPResponse(conn)) as response:
+                # Rejection must be delivered even before the rest of the
+                # body arrives. The peer may still send already-pending data.
+                response.begin()
+                self.assertEqual(response.status, status)
+                conn.sendall(body[1:])
+                conn.shutdown(socket.SHUT_WR)
+                result = json.loads(response.read())
+                if status == 429:
+                    self.assertGreater(int(response.getheader("Retry-After")), 0)
+                return result
+
+    def test_http_rate_limit_split_body_preserves_status_and_store(self):
+        port = self.start_http(rate=1)
+        self.assertEqual(self.post(port, self.rating())[0], 200)
+        body = fc.canonical(self.rating(revision=2))
+        headers = [f"Authorization: Bearer {self.study.token}",
+                   "Content-Type: application/json", f"Content-Length: {len(body)}"]
+        for _ in range(8):
+            self.assertEqual(self.split_rejected_post(port, 429, headers, body),
+                             {"status": "rate_limited"})
+        with fc.CollectorStore(self.db) as store:
+            self.assertEqual([r["revision"] for r in store.export_rows(self.study)], [1])
+
+    def test_http_early_rejections_split_body_do_not_ingest(self):
+        port = self.start_http()
+        body = fc.canonical(self.rating())
+        auth = f"Authorization: Bearer {self.study.token}"
+        content = "Content-Type: application/json"
+        length = f"Content-Length: {len(body)}"
+        cases = [(401, [content, length], body),
+                 (404, [auth, content, length, "Origin: https://unrelated.invalid"], body),
+                 (400, [auth, content, length, "Transfer-Encoding: chunked"], body),
+                 (400, [auth, content, length, length], body),
+                 (415, [auth, length, "Content-Type: text/plain"], body),
+                 (413, [auth, content, f"Content-Length: {fc.MAX_EVENT_BYTES + 1}"],
+                  b"x" * (fc.MAX_EVENT_BYTES + 1))]
+        for status, headers, raw in cases:
+            with self.subTest(status=status):
+                self.split_rejected_post(port, status, headers, raw)
+        with fc.CollectorStore(self.db) as store:
+            self.assertEqual(list(store.export_rows(self.study)), [])
+        self.assertEqual(self.post(port, self.rating())[0], 200)
+
+    def test_http_early_rejection_withheld_body_does_not_block_worker(self):
+        port = self.start_http()
+        body = fc.canonical(self.rating())
+        # A peer sends a valid length but no body and remains connected.
+        # A second valid request must still complete within its socket timeout;
+        # the rejection's input drain cannot use the usual 4-second timeout.
+        with socket.create_connection(("127.0.0.1", port), timeout=2) as conn:
+            conn.sendall((f"POST /v1/events HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                          f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode("ascii"))
+            with closing(http.client.HTTPResponse(conn)) as rejected:
+                rejected.begin()
+                self.assertEqual(rejected.status, 401)
+                self.assertEqual(json.loads(rejected.read()), {"status": "unauthorized"})
+                with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=2)) as good:
+                    good.request("POST", "/v1/events", body=body,
+                                 headers={"Authorization": "Bearer " + self.study.token,
+                                          "Content-Type": "application/json"})
+                    with good.getresponse() as accepted:
+                        self.assertEqual(accepted.status, 200)
+                        self.assertEqual(json.loads(accepted.read())["status"], "accepted")
 
 
 if __name__ == "__main__":

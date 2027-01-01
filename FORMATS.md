@@ -83,7 +83,7 @@ The `prepare` output is a study-bound `asr-transcript-review` manifest containin
 
 `ingest` validates the unchanged study and human answers and writes a new private JSONL record set, retaining model revision, source group, audio hash, rights declarations and `training_eligible: false`. Every output must be a new file, not overwrite a prior form or dataset. No API upload, automatic acceptance, automatic speech-model update, or public-data export.
 
-## Optional automatic feedback transport (v0.2.2-alpha local prototype)
+## Optional automatic feedback transport (v0.2.3-alpha local prototype)
 
 This schema version 1 is separate from the v0.2 manual contribution package, private reviewer journal, and offline ASR transcript adapter. It only operates if the sender is explicitly configured for the local collector and the participant consents to future saved feedback. The HTTP transport is a loopback-only bearer-authenticated POST to `/v1/events`, not a public network API. See [feedback flow, privacy and synthetic quickstart](FEEDBACK.md). The collector config is private and stores a local manifest path, exact study digest and per-study generated secret; it is not an interchange file to publish. Do not share the sender outbox DB or collector DB.
 

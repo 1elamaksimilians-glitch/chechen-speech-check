@@ -2,7 +2,19 @@
 
 Dates and version numbers refer to the software, not a released speech model.
 
-## v0.2.2-alpha - local opt-in feedback and retest prototype
+## Release numbering policy
+
+Public tags preserve the exact software version and source they identify. The original v0.2.0-alpha tag remains immutable. The v0.2.1-alpha Windows fix precedes the v0.2.2-alpha feedback/retest features and the v0.2.3-alpha contextual-input tools. Publish versions separately, with exact version labels and hosted tests; do not infer a trained model or public user data from a software tag. Earlier internal archives remain unchanged.
+
+## v0.2.3-alpha - contextual pronunciation and spacing candidates
+
+- Fix the Windows feedback-collector early-rejection socket race found in the v0.2.2-alpha tag CI: send and flush the complete response, half-close the send side, and discard only bounded pending transport bytes. Rejected requests are not parsed or ingested. Added split-body and withheld-body regression coverage; no model changes.
+- Explicit, model-revision-scoped pronunciation input previews preserve the canonical display text; candidates are disabled by default, context and status must be explicit, overlaps are rejected, and output remains private. No automatic production rule or acoustic model training.
+- Optional local MMS-TTS single-WAV exact-preview flags compute the actual model revision, preserve the original display input, require explicit local review scope, check rule/model integrity and refuse no-token-change interventions. Baseline remains the default. No trained weights or public user data.
+- Discover private candidate word joins/splits or shifted boundaries from exact spacing discrepancies between written text and existing ASR hypotheses. Rank observations for native review, not auto-correction; preserve letters and original display.
+- Preserve the original written/transcript data and distinguish contextual TTS-input hypotheses from ASR transcript correction. The goal is to support real human A/B confirmation and follow-up on independent contexts, never global misspelling or an automatic accuracy claim.
+
+## v0.2.2-alpha - opt-in feedback and retest features
 
 - One-command quickstart with an available loopback port, optional Windows launcher, private default journal and no installation or feedback by default. Simpler native-speaker onboarding: a quick one-take-at-a-time review with three verdict buttons and automatic pair save/advance; advanced review tools remain available. Local review remains the default; optional study-scoped future feedback requires explicit consent, with separate aggregate-publication permission.
 - Local sender outbox and loopback collector for minimal hashed/revisioned paired decisions. Local saving is independent of delivery; retry and withdrawal states are distinct. No recording, source text or notes are sent through this path.
@@ -12,7 +24,7 @@ Dates and version numbers refer to the software, not a released speech model.
 - Add optional source-separated book text punctuation suggestions and whole-book holdout evaluation. Words/case and existing punctuation are preserved; no grammar/ASR correction or training claim, and no book corpus is included.
 - The separate offline ASR transcription correction form remains private. An optional full-transcript curation queue adds manual rights/consent and split checks for future ASR/TTS research, including a book-only path. It admits no training items and does not change model weights.
 
-This is experimental software, not a hosted service or an improved speech model. Its feature set was previously labelled v0.3.0-alpha in an internal source archive; the public version numbering follows the incremental release sequence. No earlier public tags are implied. The release checklist records actual local verification separately from eventual hosted CI and external use.
+This is experimental software, not a hosted service or an improved speech model. The release checklist records actual local verification separately from eventual hosted CI and external use.
 
 ## v0.2.1-alpha - Windows overload bugfix
 

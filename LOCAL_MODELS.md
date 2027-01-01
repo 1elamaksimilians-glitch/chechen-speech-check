@@ -41,6 +41,8 @@ python mms_tts_adapter.py speak --model-dir ../private/mms-che-local --text-file
 
 This creates a fresh WAV with a private provenance sidecar. Actual strict local CPU preparation and speech generation were mechanically smoke-tested with a compatible local environment; these tests establish valid audio and model loading, not native pronunciation accuracy or learned correction. See [release verification](RELEASE_CHECKS.md).
 
+After a real matched A/B review, the optional [explicit exact-context synthesis preview](ORTHOGRAPHY_PRONUNCIATION.md#actually-listen-to-an-explicitly-approved-exact-preview) can render a separate private WAV with a deliberately selected rule bound to the actual model revision. It uses two explicit flags; ordinary Speak and baseline synthesis remain unchanged. The result is not a new improved model.
+
 ## Generate transcript suggestions (ASR)
 
 This separate adapter is for a trusted, already materialized compatible Hugging Face MMS Wav2Vec2ForCTC safetensors model, processor/tokenizer/vocabulary and requested language adapter, with compatible torch, transformers, numpy and safetensors packages already available. It uses explicit CPU or CUDA, with no silent fallback. Custom remote code, pickle-only weights and escaping asset links are rejected. Language code `che` is an example, not a guarantee of your local model's coverage.
